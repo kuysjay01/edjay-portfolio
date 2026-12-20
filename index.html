@@ -1,2 +1,277 @@
-<meta name="author" content="Edjay Galaw Tiana">
-  <meta name="google-site-verification" content="qhmal9Z8S5hmANZDFGuja-8s70xnz7_STl3aKRj8rcY" />
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Portfolio of Edjay Galaw Tiana (Edjay Tiana), a BSIT student and full-stack web and mobile developer at SEAIT in the Philippines. Explore projects in web apps, Flutter, QR attendance, and networking.">
+  <meta name="author" content="Edjay Galaw Tiana">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://kuysjay01.github.io/edjay-portfolio/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Edjay Galaw Tiana | Developer Portfolio">
+  <meta property="og:description" content="BSIT student and full-stack web and mobile developer building practical digital experiences.">
+  <meta property="og:url" content="https://kuysjay01.github.io/edjay-portfolio/">
+  <meta name="twitter:card" content="summary">
+  <title>Edjay Galaw Tiana | Full-Stack Web &amp; Mobile Developer</title>
+
+  <script>
+    tailwind = { config: { darkMode: "class" } };
+    try {
+      if (localStorage.getItem("portfolio-theme") === "light") {
+        document.documentElement.classList.remove("dark");
+      } else {
+        document.documentElement.classList.add("dark");
+      }
+    } catch {
+      document.documentElement.classList.add("dark");
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { font-family: "DM Sans", sans-serif; }
+    h1, h2, h3, .display { font-family: "Space Grotesk", sans-serif; }
+    .light-surface { background-color: #f7f8fc; color: #172033; }
+    .dark .light-surface { background-color: #0b1020; color: #f1f5f9; }
+    .light-card { background-color: #fff; border-color: #e4e8f0; }
+    .dark .light-card { background-color: rgba(17, 24, 39, .78); border-color: rgba(148, 163, 184, .15); }
+    .light-muted { color: #64748b; }
+    .dark .light-muted { color: #9aa8bd; }
+    .light-nav { background-color: rgba(247, 248, 252, .84); border-color: rgba(148, 163, 184, .2); }
+    .dark .light-nav { background-color: rgba(11, 16, 32, .78); border-color: rgba(148, 163, 184, .12); }
+    .grid-glow { background-image: linear-gradient(rgba(148,163,184,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.045) 1px, transparent 1px); background-size: 44px 44px; }
+  </style>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Edjay Galaw Tiana",
+    "alternateName": "Edjay Tiana",
+    "jobTitle": "BSIT Student & Full-Stack Web/Mobile Developer",
+    "url": "https://kuysjay01.github.io/edjay-portfolio/",
+    "description": "BSIT student at South East Asian Institute of Technology, Inc. (SEAIT), building web and mobile applications and working with hardware and networking.",
+    "affiliation": {
+      "@type": "EducationalOrganization",
+      "name": "South East Asian Institute of Technology, Inc. (SEAIT)"
+    },
+    "homeLocation": {
+      "@type": "Place",
+      "name": "Sultan Kudarat / South Cotabato, Philippines"
+    },
+    "knowsAbout": [
+      "PHP",
+      "MySQL",
+      "HTML",
+      "JavaScript",
+      "Tailwind CSS",
+      "Supabase",
+      "Flutter",
+      "Dart",
+      "Arduino Uno",
+      "Networking",
+      "Piso WiFi Setup"
+    ],
+    "sameAs": [
+      "https://github.com/kuysjay01"
+    ]
+  }
+  </script>
+</head>
+<body class="light-surface antialiased selection:bg-cyan-300 selection:text-slate-950">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-cyan-300 focus:px-4 focus:py-2 focus:text-slate-950">Skip to content</a>
+
+  <header class="light-nav sticky top-0 z-40 border-b backdrop-blur-xl">
+    <nav aria-label="Main navigation" class="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+      <a href="#home" class="display text-lg font-bold tracking-tight" aria-label="Edjay Tiana home">ET<span class="text-cyan-500">.</span></a>
+      <div class="hidden items-center gap-8 text-sm font-medium md:flex">
+        <a class="light-muted transition hover:text-cyan-500" href="#about">About</a>
+        <a class="light-muted transition hover:text-cyan-500" href="#skills">Skills</a>
+        <a class="light-muted transition hover:text-cyan-500" href="#projects">Projects</a>
+        <a class="light-muted transition hover:text-cyan-500" href="#connect">Connect</a>
+      </div>
+      <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-500 dark:border-slate-700" aria-label="Switch to light theme" title="Switch theme">
+        <span id="theme-icon" aria-hidden="true">☼</span>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section id="home" aria-labelledby="hero-title" class="relative isolate overflow-hidden">
+      <div class="grid-glow absolute inset-0 -z-10 opacity-70"></div>
+      <div class="absolute -right-36 -top-32 -z-10 h-96 w-96 rounded-full bg-cyan-400/10 blur-3xl"></div>
+      <div class="mx-auto grid min-h-[620px] max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1.25fr_.75fr] lg:py-28">
+        <div>
+          <p class="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/5 px-4 py-2 text-sm font-medium text-cyan-700 dark:text-cyan-300">
+            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            Developer portfolio · Philippines
+          </p>
+          <h1 id="hero-title" class="display max-w-3xl text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+            Building useful things for the <span class="bg-gradient-to-r from-cyan-500 to-blue-500 bg-clip-text text-transparent">real world.</span>
+          </h1>
+          <p class="light-muted mt-7 max-w-2xl text-lg leading-8">
+            I’m <strong class="font-semibold text-slate-800 dark:text-slate-100">Edjay Galaw Tiana</strong> — a BSIT student and full-stack web and mobile developer who enjoys turning practical ideas into thoughtful digital experiences.
+          </p>
+          <div class="mt-9 flex flex-wrap gap-3">
+            <a href="#projects" class="rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:bg-cyan-400">Explore my projects <span aria-hidden="true">↘</span></a>
+            <a href="#about" class="rounded-xl border border-slate-300 px-5 py-3 font-semibold transition hover:border-cyan-500 dark:border-slate-700">A little about me</a>
+          </div>
+          <div class="light-muted mt-12 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+            <span class="inline-flex items-center gap-2"><span class="text-cyan-500">⌖</span> Sultan Kudarat / South Cotabato</span>
+            <span class="hidden h-1 w-1 rounded-full bg-slate-400 sm:inline-block"></span>
+            <span>South East Asian Institute of Technology, Inc. (SEAIT)</span>
+          </div>
+        </div>
+        <div class="relative mx-auto w-full max-w-sm">
+          <div class="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-cyan-400/20 to-blue-600/10 blur-2xl"></div>
+          <div class="light-card relative overflow-hidden rounded-[2rem] border p-7 shadow-2xl shadow-slate-900/10 sm:p-9">
+            <div class="flex items-start justify-between">
+              <span class="rounded-xl bg-cyan-500/10 px-3 py-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300">ET / 01</span>
+              <span class="text-3xl text-cyan-500" aria-hidden="true">✳</span>
+            </div>
+            <div class="my-12">
+              <p class="light-muted text-sm font-medium uppercase tracking-[.22em]">Curious by nature</p>
+              <p class="display mt-3 text-3xl font-semibold leading-tight">Code, connect,<br>create, repeat.</p>
+            </div>
+            <div class="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-700">
+              <div class="flex items-center justify-between text-sm"><span class="light-muted">Focus</span><span class="font-medium">Web + Mobile</span></div>
+              <div class="flex items-center justify-between text-sm"><span class="light-muted">Also into</span><span class="font-medium">Hardware + Networks</span></div>
+              <div class="flex items-center justify-between text-sm"><span class="light-muted">Current chapter</span><span class="font-medium">BSIT @ SEAIT</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" aria-labelledby="about-title" class="border-t border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
+      <div class="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 md:grid-cols-[.7fr_1.3fr] md:py-24">
+        <div>
+          <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">01 / About</p>
+          <h2 id="about-title" class="display text-3xl font-bold sm:text-4xl">Learning by building.</h2>
+        </div>
+        <div class="light-muted max-w-3xl space-y-5 text-lg leading-8">
+          <p>I’m a Bachelor of Science in Information Technology student at <strong class="text-slate-800 dark:text-slate-100">South East Asian Institute of Technology, Inc. (SEAIT)</strong>. I like creating accessible, useful software—from data-driven web apps to mobile tools that make everyday tasks a little easier.</p>
+          <p>Beyond application development, I’m interested in connected systems, Arduino projects, networking, and Piso WiFi setup. I value clear problem-solving, steady learning, and technology that serves its community.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="skills" aria-labelledby="skills-title" class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
+      <div class="mb-10 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">02 / Toolkit</p>
+          <h2 id="skills-title" class="display text-3xl font-bold sm:text-4xl">Tools I work with.</h2>
+        </div>
+        <p class="light-muted max-w-md">A growing toolkit across software, mobile, hardware, and network setup.</p>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <article class="light-card rounded-2xl border p-6">
+          <span class="text-2xl" aria-hidden="true">⌘</span>
+          <h3 class="mt-4 font-semibold">Web development</h3>
+          <p class="light-muted mt-2 text-sm leading-6">PHP · MySQL · HTML · JavaScript · Tailwind CSS</p>
+        </article>
+        <article class="light-card rounded-2xl border p-6">
+          <span class="text-2xl" aria-hidden="true">▣</span>
+          <h3 class="mt-4 font-semibold">Data &amp; backend</h3>
+          <p class="light-muted mt-2 text-sm leading-6">Supabase · relational data · application workflows</p>
+        </article>
+        <article class="light-card rounded-2xl border p-6">
+          <span class="text-2xl" aria-hidden="true">◈</span>
+          <h3 class="mt-4 font-semibold">Mobile development</h3>
+          <p class="light-muted mt-2 text-sm leading-6">Flutter · Dart · cross-platform app experiences</p>
+        </article>
+        <article class="light-card rounded-2xl border p-6">
+          <span class="text-2xl" aria-hidden="true">⌁</span>
+          <h3 class="mt-4 font-semibold">Hardware &amp; networking</h3>
+          <p class="light-muted mt-2 text-sm leading-6">Arduino Uno · Networking · Piso WiFi setup</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="projects" aria-labelledby="projects-title" class="border-y border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
+      <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
+        <div class="mb-10 flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">03 / Selected work</p>
+            <h2 id="projects-title" class="display text-3xl font-bold sm:text-4xl">Ideas in progress.</h2>
+          </div>
+          <p class="light-muted max-w-md">A few projects that bring together real needs and hands-on problem-solving.</p>
+        </div>
+        <div class="grid gap-5 md:grid-cols-2">
+          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+            <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-cyan-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Web · Education</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
+            <h3 class="display mt-6 text-xl font-semibold">Student Entry &amp; Exit Attendance System</h3>
+            <p class="light-muted mt-3 leading-7">A QR-based student attendance concept with SMS notifications to help streamline campus entry and exit tracking.</p>
+            <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">QR</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">PHP</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">SMS</span></div>
+          </article>
+          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+            <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-violet-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300">Web · Campus</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
+            <h3 class="display mt-6 text-xl font-semibold">Science Laboratory Borrowing System</h3>
+            <p class="light-muted mt-3 leading-7">A system concept for organizing laboratory equipment requests, borrowing records, and return tracking.</p>
+            <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">PHP</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">MySQL</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Workflow</span></div>
+          </article>
+          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+            <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-amber-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Networking</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
+            <h3 class="display mt-6 text-xl font-semibold">Piso WiFi Captive Portal &amp; Monitoring</h3>
+            <p class="light-muted mt-3 leading-7">A captive portal and monitoring project concept focused on accessible WiFi access and practical network oversight.</p>
+            <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Piso WiFi</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Networking</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Monitoring</span></div>
+          </article>
+          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+            <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Mobile · Lifestyle</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
+            <h3 class="display mt-6 text-xl font-semibold">Flutter Pet-Feeding Reminder App</h3>
+            <p class="light-muted mt-3 leading-7">A mobile app concept to help pet owners plan feeding routines and keep timely reminders in one place.</p>
+            <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Flutter</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Dart</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Mobile</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="connect" aria-labelledby="connect-title" class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
+      <div class="light-card relative overflow-hidden rounded-3xl border p-8 sm:p-12">
+        <div class="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl"></div>
+        <div class="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
+          <div>
+            <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">04 / Connect</p>
+            <h2 id="connect-title" class="display max-w-xl text-3xl font-bold leading-tight sm:text-4xl">Let’s keep making<br class="hidden sm:block"> good things happen.</h2>
+            <p class="light-muted mt-4 max-w-lg leading-7">Find my work and professional updates on GitHub.</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <a href="https://github.com/kuysjay01" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white transition hover:bg-cyan-600 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-cyan-300">GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200/70 dark:border-slate-800/70">
+    <div class="light-muted mx-auto flex max-w-6xl flex-col gap-3 px-5 py-7 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <p>© <span id="year">2026</span> Edjay Galaw Tiana. Built with curiosity.</p>
+      <a class="transition hover:text-cyan-500" href="#home">Back to top ↑</a>
+    </div>
+  </footer>
+  <script>
+    const themeToggle = document.getElementById("theme-toggle");
+    const themeIcon = document.getElementById("theme-icon");
+    const setThemeControl = () => {
+      const light = !document.documentElement.classList.contains("dark");
+      themeToggle.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+      themeIcon.textContent = light ? "☾" : "☼";
+    };
+    setThemeControl();
+    themeToggle.addEventListener("click", () => {
+      const isLight = document.documentElement.classList.toggle("dark") === false;
+      try {
+        localStorage.setItem("portfolio-theme", isLight ? "light" : "dark");
+      } catch {
+        // Theme switching still works when browser storage is unavailable.
+      }
+      setThemeControl();
+    });
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
