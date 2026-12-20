@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://[username-mo].github.io/edjay-portfolio/sitemap.xml
