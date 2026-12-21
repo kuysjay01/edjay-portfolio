@@ -1,0 +1,57 @@
+name: Sync Facebook profile picture
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: facebook-profile-picture-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-profile-picture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Facebook API access
+        id: auth
+        env:
+          FACEBOOK_ACCESS_TOKEN: ${{ secrets.FACEBOOK_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$FACEBOOK_ACCESS_TOKEN" ]; then
+            echo "::warning::Add the FACEBOOK_ACCESS_TOKEN repository secret to enable profile picture syncing."
+            echo "status=missing" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=available" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out repository
+        if: steps.auth.outputs.status == 'available'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        if: steps.auth.outputs.status == 'available'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sync current picture and archive changes
+        id: sync
+        if: steps.auth.outputs.status == 'available'
+        env:
+          FACEBOOK_ACCESS_TOKEN: ${{ secrets.FACEBOOK_ACCESS_TOKEN }}
+        run: node .github/scripts/sync-facebook-profile-picture.mjs
+
+      - name: Commit changed profile picture and archive
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html sitemap.xml assets/profile-photo.jpg Pictures
+          git commit -m "Update Facebook profile picture"
+          git push origin HEAD:main
