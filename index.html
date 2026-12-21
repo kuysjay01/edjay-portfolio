@@ -5,59 +5,76 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b1020">
-  <meta name="description" content="Portfolio of Edjay Galaw Tiana (Edjay Tiana), a BSIT student and full-stack web and mobile developer at SEAIT in the Philippines. Explore projects in web apps, Flutter, QR attendance, and networking.">
+  <meta name="description" content="Edjay Galaw Tiana (Edjay Tiana), 27, is studying BSIT at SEAIT. He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat, Philippines.">
   <meta name="author" content="Edjay Galaw Tiana">
+  <meta name="google-site-verification" content="qhmal9Z8S5hmANZDFGuja-8s70xnz7_STl3aKRj8rcY">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://kuysjay01.github.io/edjay-portfolio/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Edjay Galaw Tiana | Developer Portfolio">
-  <meta property="og:description" content="BSIT student and full-stack web and mobile developer building practical digital experiences.">
+  <meta property="og:title" content="Edjay Galaw Tiana (Edjay Tiana)">
+  <meta property="og:description" content="Edjay Galaw Tiana (Edjay Tiana), 27, is studying BSIT at SEAIT. He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat, Philippines.">
   <meta property="og:url" content="https://kuysjay01.github.io/edjay-portfolio/">
+  <meta property="og:image" content="https://kuysjay01.github.io/edjay-portfolio/assets/linkedin-profile.jpg">
+  <meta property="og:image:alt" content="Portrait of Edjay Galaw Tiana">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="200">
+  <meta property="og:image:height" content="200">
   <meta name="twitter:card" content="summary">
-  <title>Edjay Galaw Tiana | Full-Stack Web &amp; Mobile Developer</title>
+  <meta name="twitter:title" content="Edjay Galaw Tiana (Edjay Tiana)">
+  <meta name="twitter:description" content="Edjay Galaw Tiana (Edjay Tiana), 27, is studying BSIT at SEAIT. He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat, Philippines.">
+  <meta name="twitter:image" content="https://kuysjay01.github.io/edjay-portfolio/assets/linkedin-profile.jpg">
+  <title>Edjay Galaw Tiana (Edjay Tiana)</title>
 
   <script>
-    tailwind = { config: { darkMode: "class" } };
     try {
-      if (localStorage.getItem("portfolio-theme") === "light") {
-        document.documentElement.classList.remove("dark");
-      } else {
+      if (localStorage.getItem("portfolio-theme") === "dark") {
         document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
       }
     } catch {
-      document.documentElement.classList.add("dark");
+      document.documentElement.classList.remove("dark");
     }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["DM Sans", "sans-serif"],
+            display: ["Space Grotesk", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root { font-family: "DM Sans", sans-serif; }
-    h1, h2, h3, .display { font-family: "Space Grotesk", sans-serif; }
-    .light-surface { background-color: #f7f8fc; color: #172033; }
-    .dark .light-surface { background-color: #0b1020; color: #f1f5f9; }
-    .light-card { background-color: #fff; border-color: #e4e8f0; }
-    .dark .light-card { background-color: rgba(17, 24, 39, .78); border-color: rgba(148, 163, 184, .15); }
-    .light-muted { color: #64748b; }
-    .dark .light-muted { color: #9aa8bd; }
-    .light-nav { background-color: rgba(247, 248, 252, .84); border-color: rgba(148, 163, 184, .2); }
-    .dark .light-nav { background-color: rgba(11, 16, 32, .78); border-color: rgba(148, 163, 184, .12); }
-    .grid-glow { background-image: linear-gradient(rgba(148,163,184,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.045) 1px, transparent 1px); background-size: 44px 44px; }
-  </style>
-
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "Person",
     "name": "Edjay Galaw Tiana",
-    "alternateName": "Edjay Tiana",
-    "jobTitle": "BSIT Student & Full-Stack Web/Mobile Developer",
+    "alternateName": ["Edjay Tiana", "EL2x"],
+    "image": "https://kuysjay01.github.io/edjay-portfolio/assets/linkedin-profile.jpg",
+    "birthDate": "1999-05-19",
+    "birthPlace": {
+      "@type": "Place",
+      "name": "Barangay Eday, Columbio, Sultan Kudarat, Philippines"
+    },
+    "jobTitle": "BSIT Student",
     "url": "https://kuysjay01.github.io/edjay-portfolio/",
-    "description": "BSIT student at South East Asian Institute of Technology, Inc. (SEAIT), building web and mobile applications and working with hardware and networking.",
+    "description": "BSIT student at South East Asian Institute of Technology, Inc. (SEAIT), born May 19, 1999 in Barangay Eday, Columbio, Sultan Kudarat, Philippines.",
     "affiliation": {
       "@type": "EducationalOrganization",
       "name": "South East Asian Institute of Technology, Inc. (SEAIT)"
+    },
+    "alumniOf": {
+      "@type": "EducationalOrganization",
+      "name": "Columbio National High School"
     },
     "homeLocation": {
       "@type": "Place",
@@ -74,25 +91,64 @@
       "Dart",
       "Arduino Uno",
       "Networking",
-      "Piso WiFi Setup"
+      "Piso WiFi Setup",
+      "Singing",
+      "Software development"
+    ],
+    "parent": [
+      {
+        "@type": "Person",
+        "name": "Miguel Gusanan Tiana"
+      },
+      {
+        "@type": "Person",
+        "name": "Elizabeth Galaw Tiana"
+      }
+    ],
+    "sibling": [
+      {
+        "@type": "Person",
+        "name": "Randy Galaw Tiana",
+        "alternateName": "Randy"
+      },
+      {
+        "@type": "Person",
+        "name": "Cherry Galaw Tiana",
+        "alternateName": "Chen2x"
+      },
+      {
+        "@type": "Person",
+        "name": "Angelie Galaw Tiana",
+        "alternateName": "Angie"
+      },
+      {
+        "@type": "Person",
+        "name": "Johnfry Galaw Tiana",
+        "alternateName": "Ker"
+      }
     ],
     "sameAs": [
-      "https://github.com/kuysjay01"
+      "https://github.com/kuysjay01",
+      "https://www.linkedin.com/in/edjay-galaw-tiana-b2607616b/",
+      "https://www.facebook.com/Ed.Jay.T"
     ]
   }
   </script>
 </head>
-<body class="light-surface antialiased selection:bg-cyan-300 selection:text-slate-950">
+<body class="bg-white font-sans text-[#202122] antialiased selection:bg-cyan-300 selection:text-slate-950 dark:bg-[#0b1020] dark:text-slate-100">
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-cyan-300 focus:px-4 focus:py-2 focus:text-slate-950">Skip to content</a>
 
-  <header class="light-nav sticky top-0 z-40 border-b backdrop-blur-xl">
+  <header class="sticky top-0 z-40 border-b border-slate-300/70 bg-slate-50/[0.85] backdrop-blur-xl dark:border-slate-700/50 dark:bg-slate-950/80">
     <nav aria-label="Main navigation" class="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-      <a href="#home" class="display text-lg font-bold tracking-tight" aria-label="Edjay Tiana home">ET<span class="text-cyan-500">.</span></a>
+      <a href="#home" class="shrink-0 font-display text-lg font-bold tracking-tight" aria-label="Edjay Tiana home">Edjay Tiana</a>
       <div class="hidden items-center gap-8 text-sm font-medium md:flex">
-        <a class="light-muted transition hover:text-cyan-500" href="#about">About</a>
-        <a class="light-muted transition hover:text-cyan-500" href="#skills">Skills</a>
-        <a class="light-muted transition hover:text-cyan-500" href="#projects">Projects</a>
-        <a class="light-muted transition hover:text-cyan-500" href="#connect">Connect</a>
+        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="#about">About</a>
+        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="#family">Family</a>
+        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="#education">Education</a>
+        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="#experience">Experience</a>
+        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="#skills">Skills</a>
+        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="#projects">Projects</a>
+        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="#connect">Connect</a>
       </div>
       <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-500 dark:border-slate-700" aria-label="Switch to light theme" title="Switch theme">
         <span id="theme-icon" aria-hidden="true">☼</span>
@@ -101,48 +157,48 @@
   </header>
 
   <main id="main">
-    <section id="home" aria-labelledby="hero-title" class="relative isolate overflow-hidden">
-      <div class="grid-glow absolute inset-0 -z-10 opacity-70"></div>
-      <div class="absolute -right-36 -top-32 -z-10 h-96 w-96 rounded-full bg-cyan-400/10 blur-3xl"></div>
-      <div class="mx-auto grid min-h-[620px] max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1.25fr_.75fr] lg:py-28">
-        <div>
-          <p class="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/5 px-4 py-2 text-sm font-medium text-cyan-700 dark:text-cyan-300">
-            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-            Developer portfolio · Philippines
-          </p>
-          <h1 id="hero-title" class="display max-w-3xl text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
-            Building useful things for the <span class="bg-gradient-to-r from-cyan-500 to-blue-500 bg-clip-text text-transparent">real world.</span>
-          </h1>
-          <p class="light-muted mt-7 max-w-2xl text-lg leading-8">
-            I’m <strong class="font-semibold text-slate-800 dark:text-slate-100">Edjay Galaw Tiana</strong> — a BSIT student and full-stack web and mobile developer who enjoys turning practical ideas into thoughtful digital experiences.
-          </p>
-          <div class="mt-9 flex flex-wrap gap-3">
-            <a href="#projects" class="rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:bg-cyan-400">Explore my projects <span aria-hidden="true">↘</span></a>
-            <a href="#about" class="rounded-xl border border-slate-300 px-5 py-3 font-semibold transition hover:border-cyan-500 dark:border-slate-700">A little about me</a>
-          </div>
-          <div class="light-muted mt-12 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-            <span class="inline-flex items-center gap-2"><span class="text-cyan-500">⌖</span> Sultan Kudarat / South Cotabato</span>
-            <span class="hidden h-1 w-1 rounded-full bg-slate-400 sm:inline-block"></span>
-            <span>South East Asian Institute of Technology, Inc. (SEAIT)</span>
-          </div>
+    <section id="home" aria-labelledby="hero-title" class="border-b border-slate-300 dark:border-slate-700">
+      <div class="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
+        <div class="mb-6 border-b border-slate-300 pb-3 dark:border-slate-700">
+          <h1 id="hero-title" class="font-serif text-4xl font-normal tracking-tight sm:text-5xl">Edjay Galaw Tiana</h1>
+          <p class="mt-2 text-sm text-[#64748b] dark:text-[#9aa8bd]">Personal profile of Edjay Galaw Tiana</p>
         </div>
-        <div class="relative mx-auto w-full max-w-sm">
-          <div class="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-cyan-400/20 to-blue-600/10 blur-2xl"></div>
-          <div class="light-card relative overflow-hidden rounded-[2rem] border p-7 shadow-2xl shadow-slate-900/10 sm:p-9">
-            <div class="flex items-start justify-between">
-              <span class="rounded-xl bg-cyan-500/10 px-3 py-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300">ET / 01</span>
-              <span class="text-3xl text-cyan-500" aria-hidden="true">✳</span>
-            </div>
-            <div class="my-12">
-              <p class="light-muted text-sm font-medium uppercase tracking-[.22em]">Curious by nature</p>
-              <p class="display mt-3 text-3xl font-semibold leading-tight">Code, connect,<br>create, repeat.</p>
-            </div>
-            <div class="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-700">
-              <div class="flex items-center justify-between text-sm"><span class="light-muted">Focus</span><span class="font-medium">Web + Mobile</span></div>
-              <div class="flex items-center justify-between text-sm"><span class="light-muted">Also into</span><span class="font-medium">Hardware + Networks</span></div>
-              <div class="flex items-center justify-between text-sm"><span class="light-muted">Current chapter</span><span class="font-medium">BSIT @ SEAIT</span></div>
-            </div>
-          </div>
+        <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10">
+          <article class="font-serif text-base leading-7 sm:text-lg">
+            <p><strong>Edjay Galaw Tiana</strong>, also known as <strong>EL2x</strong>, is a web and mobile developer currently pursuing a Bachelor of Science in Information Technology (BSIT) degree at South East Asian Institute of Technology, Inc. (SEAIT). He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat.</p>
+            <p class="mt-5">Edjay's talents include singing and coding. He has experience in web and mobile development using PHP, MySQL, JavaScript, Flutter, and Dart. He is also interested in hardware and networking.</p>
+            <nav aria-label="On this page" class="mt-7 border-y border-slate-300 py-4 dark:border-slate-700">
+              <h2 class="font-display text-lg font-semibold">On this page</h2>
+              <ul class="mt-2 grid gap-x-5 gap-y-1 text-base sm:grid-cols-2">
+                <li><a class="text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300" href="#about">About</a></li>
+                <li><a class="text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300" href="#family">Family</a></li>
+                <li><a class="text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300" href="#education">Education</a></li>
+                <li><a class="text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300" href="#experience">Work and service</a></li>
+                <li><a class="text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300" href="#skills">Skills and interests</a></li>
+                <li><a class="text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300" href="#projects">Projects</a></li>
+                <li><a class="text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300" href="#connect">External profiles</a></li>
+              </ul>
+            </nav>
+          </article>
+          <aside aria-labelledby="infobox-title" class="mx-auto w-full max-w-[340px] border border-slate-400 bg-slate-50 p-3 text-sm dark:border-slate-600 dark:bg-slate-900">
+            <h2 id="infobox-title" class="mb-3 text-center font-display text-lg font-bold">Edjay Galaw Tiana</h2>
+            <figure>
+              <img src="assets/linkedin-profile.jpg" alt="Portrait of Edjay Galaw Tiana" class="mx-auto max-h-[320px] w-full object-contain">
+              <figcaption class="mt-2 text-center text-xs text-[#64748b] dark:text-[#9aa8bd]">Edjay Galaw Tiana</figcaption>
+            </figure>
+            <dl class="mt-3 border-t border-slate-300 pt-2 dark:border-slate-700">
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Also known as</dt><dd>Edjay Tiana</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Born</dt><dd><time id="birth-date" datetime="1999-05-19">May 19, 1999</time> (<span id="age">27</span> years old)</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Birthplace</dt><dd>Barangay Eday, Columbio, Sultan Kudarat</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Course</dt><dd>Bachelor of Science in Information Technology (BSIT)</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">School</dt><dd>South East Asian Institute of Technology, Inc. (SEAIT)</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Certificate</dt><dd>NC II in Cookery</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Talents</dt><dd>Singing and coding</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Siblings</dt><dd>Five children</dd></div>
+              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Parents</dt><dd>Miguel Gusanan Tiana and Elizabeth Galaw Tiana</dd></div>
+            </dl>
+            <a href="#connect" class="mt-3 inline-block text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300">Official profiles</a>
+          </aside>
         </div>
       </div>
     </section>
@@ -151,11 +207,81 @@
       <div class="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 md:grid-cols-[.7fr_1.3fr] md:py-24">
         <div>
           <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">01 / About</p>
-          <h2 id="about-title" class="display text-3xl font-bold sm:text-4xl">Learning by building.</h2>
+          <h2 id="about-title" class="font-display text-3xl font-bold sm:text-4xl">Learning by building.</h2>
         </div>
-        <div class="light-muted max-w-3xl space-y-5 text-lg leading-8">
+        <div class="max-w-3xl space-y-5 text-lg leading-8 text-[#64748b] dark:text-[#9aa8bd]">
           <p>I’m a Bachelor of Science in Information Technology student at <strong class="text-slate-800 dark:text-slate-100">South East Asian Institute of Technology, Inc. (SEAIT)</strong>. I like creating accessible, useful software—from data-driven web apps to mobile tools that make everyday tasks a little easier.</p>
           <p>Beyond application development, I’m interested in connected systems, Arduino projects, networking, and Piso WiFi setup. I value clear problem-solving, steady learning, and technology that serves its community.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="family" aria-labelledby="family-title" class="border-t border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
+      <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
+        <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">Family</p>
+        <h2 id="family-title" class="font-display text-3xl font-bold sm:text-4xl">Family</h2>
+        <p class="mt-4 max-w-3xl leading-7 text-[#64748b] dark:text-[#9aa8bd]">There are five children in the family. His parents are Miguel Gusanan Tiana and Elizabeth Galaw Tiana.</p>
+        <div class="mt-8 grid gap-8 md:grid-cols-2">
+          <div class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <h3 class="font-display text-xl font-semibold">Parents</h3>
+            <ul class="mt-4 space-y-2 text-[#64748b] dark:text-[#9aa8bd]">
+              <li><strong class="text-slate-800 dark:text-slate-100">Father:</strong> Miguel Gusanan Tiana</li>
+              <li><strong class="text-slate-800 dark:text-slate-100">Mother:</strong> Elizabeth Galaw Tiana</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <h3 class="font-display text-xl font-semibold">Siblings</h3>
+            <ul class="mt-4 space-y-2 text-[#64748b] dark:text-[#9aa8bd]">
+              <li>Randy Galaw Tiana <span class="text-sm">(Randy)</span></li>
+              <li>Cherry Galaw Tiana <span class="text-sm">(Chen2x)</span></li>
+              <li>Angelie Galaw Tiana <span class="text-sm">(Angie)</span></li>
+              <li><strong class="text-slate-800 dark:text-slate-100">Edjay Galaw Tiana</strong> <span class="text-sm">(EL2x)</span></li>
+              <li>Johnfry Galaw Tiana <span class="text-sm">(Ker)</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="education" aria-labelledby="education-title" class="border-t border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
+      <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
+        <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">02 / Education</p>
+        <h2 id="education-title" class="font-display text-3xl font-bold sm:text-4xl">Education and qualifications</h2>
+        <div class="mt-8 grid gap-5 md:grid-cols-2">
+          <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <p class="text-sm font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">Current studies</p>
+            <h3 class="mt-3 font-display text-xl font-semibold">Bachelor of Science in Information Technology (BSIT)</h3>
+            <p class="mt-2 text-[#64748b] dark:text-[#9aa8bd]">South East Asian Institute of Technology, Inc. (SEAIT)</p>
+          </article>
+          <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <p class="text-sm font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">2021–2023</p>
+            <h3 class="mt-3 font-display text-xl font-semibold">Columbio National High School</h3>
+            <p class="mt-2 leading-7 text-[#64748b] dark:text-[#9aa8bd]">Graduated from Grade 12 with a specialization in Cookery and earned a National Certificate II (NC II) in Cookery.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="experience" aria-labelledby="experience-title" class="border-t border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
+      <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
+        <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">03 / Experience</p>
+        <h2 id="experience-title" class="font-display text-3xl font-bold sm:text-4xl">Work and service</h2>
+        <div class="mt-8 grid gap-5 md:grid-cols-3">
+          <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <p class="text-sm font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">2017</p>
+            <h3 class="mt-3 font-display text-xl font-semibold">Fast-food crew</h3>
+            <p class="mt-2 text-[#64748b] dark:text-[#9aa8bd]">ACE Centerpoint</p>
+          </article>
+          <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <p class="text-sm font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">2018</p>
+            <h3 class="mt-3 font-display text-xl font-semibold">Bagger</h3>
+            <p class="mt-2 text-[#64748b] dark:text-[#9aa8bd]">KCC Mall of Marbel</p>
+          </article>
+          <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <p class="text-sm font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">2019</p>
+            <h3 class="mt-3 font-display text-xl font-semibold">Reservist with IBAGLUCO</h3>
+            <p class="mt-2 leading-7 text-[#64748b] dark:text-[#9aa8bd]">IBAGLUCO brought together reservists from the four municipalities of Isulan, Bagumbayan, Lutayan, and Columbio. Former Governor Teng Mangudadatu recruited the group.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -163,31 +289,31 @@
     <section id="skills" aria-labelledby="skills-title" class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
       <div class="mb-10 flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">02 / Toolkit</p>
-          <h2 id="skills-title" class="display text-3xl font-bold sm:text-4xl">Tools I work with.</h2>
+          <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">04 / Toolkit</p>
+          <h2 id="skills-title" class="font-display text-3xl font-bold sm:text-4xl">Tools I work with.</h2>
         </div>
-        <p class="light-muted max-w-md">A growing toolkit across software, mobile, hardware, and network setup.</p>
+        <p class="max-w-md text-[#64748b] dark:text-[#9aa8bd]">A growing toolkit across software, mobile, hardware, and network setup.</p>
       </div>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <article class="light-card rounded-2xl border p-6">
+        <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
           <span class="text-2xl" aria-hidden="true">⌘</span>
-          <h3 class="mt-4 font-semibold">Web development</h3>
-          <p class="light-muted mt-2 text-sm leading-6">PHP · MySQL · HTML · JavaScript · Tailwind CSS</p>
+          <h3 class="mt-4 font-display font-semibold">Web development</h3>
+          <p class="mt-2 text-sm leading-6 text-[#64748b] dark:text-[#9aa8bd]">PHP · MySQL · HTML · JavaScript · Tailwind CSS</p>
         </article>
-        <article class="light-card rounded-2xl border p-6">
+        <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
           <span class="text-2xl" aria-hidden="true">▣</span>
-          <h3 class="mt-4 font-semibold">Data &amp; backend</h3>
-          <p class="light-muted mt-2 text-sm leading-6">Supabase · relational data · application workflows</p>
+          <h3 class="mt-4 font-display font-semibold">Data &amp; backend</h3>
+          <p class="mt-2 text-sm leading-6 text-[#64748b] dark:text-[#9aa8bd]">Supabase · relational data · application workflows</p>
         </article>
-        <article class="light-card rounded-2xl border p-6">
+        <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
           <span class="text-2xl" aria-hidden="true">◈</span>
-          <h3 class="mt-4 font-semibold">Mobile development</h3>
-          <p class="light-muted mt-2 text-sm leading-6">Flutter · Dart · cross-platform app experiences</p>
+          <h3 class="mt-4 font-display font-semibold">Mobile development</h3>
+          <p class="mt-2 text-sm leading-6 text-[#64748b] dark:text-[#9aa8bd]">Flutter · Dart · cross-platform app experiences</p>
         </article>
-        <article class="light-card rounded-2xl border p-6">
+        <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
           <span class="text-2xl" aria-hidden="true">⌁</span>
-          <h3 class="mt-4 font-semibold">Hardware &amp; networking</h3>
-          <p class="light-muted mt-2 text-sm leading-6">Arduino Uno · Networking · Piso WiFi setup</p>
+          <h3 class="mt-4 font-display font-semibold">Hardware &amp; networking</h3>
+          <p class="mt-2 text-sm leading-6 text-[#64748b] dark:text-[#9aa8bd]">Arduino Uno · Networking · Piso WiFi setup</p>
         </article>
       </div>
     </section>
@@ -196,34 +322,34 @@
       <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
         <div class="mb-10 flex flex-wrap items-end justify-between gap-5">
           <div>
-            <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">03 / Selected work</p>
-            <h2 id="projects-title" class="display text-3xl font-bold sm:text-4xl">Ideas in progress.</h2>
+            <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">05 / Selected work</p>
+            <h2 id="projects-title" class="font-display text-3xl font-bold sm:text-4xl">Ideas in progress.</h2>
           </div>
-          <p class="light-muted max-w-md">A few projects that bring together real needs and hands-on problem-solving.</p>
+          <p class="max-w-md text-[#64748b] dark:text-[#9aa8bd]">A few projects that bring together real needs and hands-on problem-solving.</p>
         </div>
         <div class="grid gap-5 md:grid-cols-2">
-          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+          <article class="group rounded-2xl border border-[#e4e8f0] bg-white p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 dark:border-slate-400/15 dark:bg-slate-900/80 sm:p-8">
             <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-cyan-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Web · Education</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
-            <h3 class="display mt-6 text-xl font-semibold">Student Entry &amp; Exit Attendance System</h3>
-            <p class="light-muted mt-3 leading-7">A QR-based student attendance concept with SMS notifications to help streamline campus entry and exit tracking.</p>
+            <h3 class="mt-6 font-display text-xl font-semibold">Student Entry &amp; Exit Attendance System</h3>
+            <p class="mt-3 leading-7 text-[#64748b] dark:text-[#9aa8bd]">A QR-based student attendance concept with SMS notifications to help streamline campus entry and exit tracking.</p>
             <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">QR</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">PHP</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">SMS</span></div>
           </article>
-          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+          <article class="group rounded-2xl border border-[#e4e8f0] bg-white p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 dark:border-slate-400/15 dark:bg-slate-900/80 sm:p-8">
             <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-violet-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300">Web · Campus</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
-            <h3 class="display mt-6 text-xl font-semibold">Science Laboratory Borrowing System</h3>
-            <p class="light-muted mt-3 leading-7">A system concept for organizing laboratory equipment requests, borrowing records, and return tracking.</p>
+            <h3 class="mt-6 font-display text-xl font-semibold">Science Laboratory Borrowing System</h3>
+            <p class="mt-3 leading-7 text-[#64748b] dark:text-[#9aa8bd]">A system concept for organizing laboratory equipment requests, borrowing records, and return tracking.</p>
             <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">PHP</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">MySQL</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Workflow</span></div>
           </article>
-          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+          <article class="group rounded-2xl border border-[#e4e8f0] bg-white p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 dark:border-slate-400/15 dark:bg-slate-900/80 sm:p-8">
             <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-amber-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Networking</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
-            <h3 class="display mt-6 text-xl font-semibold">Piso WiFi Captive Portal &amp; Monitoring</h3>
-            <p class="light-muted mt-3 leading-7">A captive portal and monitoring project concept focused on accessible WiFi access and practical network oversight.</p>
+            <h3 class="mt-6 font-display text-xl font-semibold">Piso WiFi Captive Portal &amp; Monitoring</h3>
+            <p class="mt-3 leading-7 text-[#64748b] dark:text-[#9aa8bd]">A captive portal and monitoring project concept focused on accessible WiFi access and practical network oversight.</p>
             <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Piso WiFi</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Networking</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Monitoring</span></div>
           </article>
-          <article class="light-card group rounded-2xl border p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 sm:p-8">
+          <article class="group rounded-2xl border border-[#e4e8f0] bg-white p-6 transition hover:-translate-y-1 hover:border-cyan-500/50 dark:border-slate-400/15 dark:bg-slate-900/80 sm:p-8">
             <div class="flex items-start justify-between gap-4"><span class="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Mobile · Lifestyle</span><span class="text-xl text-cyan-500" aria-hidden="true">↗</span></div>
-            <h3 class="display mt-6 text-xl font-semibold">Flutter Pet-Feeding Reminder App</h3>
-            <p class="light-muted mt-3 leading-7">A mobile app concept to help pet owners plan feeding routines and keep timely reminders in one place.</p>
+            <h3 class="mt-6 font-display text-xl font-semibold">Flutter Pet-Feeding Reminder App</h3>
+            <p class="mt-3 leading-7 text-[#64748b] dark:text-[#9aa8bd]">A mobile app concept to help pet owners plan feeding routines and keep timely reminders in one place.</p>
             <div class="mt-6 flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Flutter</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Dart</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">Mobile</span></div>
           </article>
         </div>
@@ -231,16 +357,27 @@
     </section>
 
     <section id="connect" aria-labelledby="connect-title" class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
-      <div class="light-card relative overflow-hidden rounded-3xl border p-8 sm:p-12">
+      <div class="relative overflow-hidden rounded-3xl border border-[#e4e8f0] bg-white p-8 dark:border-slate-400/[0.15] dark:bg-slate-900/80 sm:p-12">
         <div class="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl"></div>
         <div class="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
           <div>
-            <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">04 / Connect</p>
-            <h2 id="connect-title" class="display max-w-xl text-3xl font-bold leading-tight sm:text-4xl">Let’s keep making<br class="hidden sm:block"> good things happen.</h2>
-            <p class="light-muted mt-4 max-w-lg leading-7">Find my work and professional updates on GitHub.</p>
+            <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">06 / Connect</p>
+            <h2 id="connect-title" class="max-w-xl font-display text-3xl font-bold leading-tight sm:text-4xl">Let’s keep making<br class="hidden sm:block"> good things happen.</h2>
+            <p class="mt-4 max-w-lg leading-7 text-[#64748b] dark:text-[#9aa8bd]">Connect with me on GitHub, LinkedIn, and Facebook.</p>
           </div>
           <div class="flex flex-wrap gap-3">
-            <a href="https://github.com/kuysjay01" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white transition hover:bg-cyan-600 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-cyan-300">GitHub <span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/kuysjay01" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white transition hover:bg-cyan-600 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-cyan-300">
+              <svg aria-hidden="true" class="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M12 .297a12 12 0 0 0-3.79 23.385c.6.111.82-.261.82-.577v-2.04c-3.338.726-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.73.083-.73 1.205.085 1.84 1.237 1.84 1.237 1.07 1.834 2.807 1.304 3.492.997.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.333-5.466-5.931 0-1.31.468-2.381 1.236-3.221-.124-.303-.536-1.523.117-3.176 0 0 1.008-.322 3.301 1.23a11.5 11.5 0 0 1 6.004 0c2.292-1.552 3.297-1.23 3.297-1.23.655 1.653.243 2.873.12 3.176.77.84 1.235 1.911 1.235 3.221 0 4.61-2.804 5.628-5.475 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.216.694.825.576A12.001 12.001 0 0 0 12 .297z"/></svg>
+              GitHub <span aria-hidden="true">↗</span>
+            </a>
+            <a href="https://www.linkedin.com/in/edjay-galaw-tiana-b2607616b/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl border border-cyan-600 px-5 py-3 font-semibold text-cyan-700 transition hover:bg-cyan-600 hover:text-white dark:border-cyan-400 dark:text-cyan-300 dark:hover:bg-cyan-400 dark:hover:text-slate-950">
+              <svg aria-hidden="true" class="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.35V9h3.414v1.561h.049c.476-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286ZM5.337 7.433a2.062 2.062 0 1 1 0-4.124 2.062 2.062 0 0 1 0 4.124ZM7.119 20.452H3.555V9h3.564v11.452ZM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C23.2 .774 23.2 0 22.222 0h.003Z"/></svg>
+              LinkedIn <span aria-hidden="true">↗</span>
+            </a>
+            <a href="https://www.facebook.com/Ed.Jay.T" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl border border-blue-600 px-5 py-3 font-semibold text-blue-700 transition hover:bg-blue-600 hover:text-white dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-400 dark:hover:text-slate-950">
+              <svg aria-hidden="true" class="h-5 w-5 fill-current" viewBox="0 0 320 512"><path d="M279.14 288l14.22-92.66h-88.91v-60.13c0-25.35 12.42-50.06 52.24-50.06H297V6.26S260.36 0 225.36 0C152.77 0 105.47 44 105.47 123.72v71.62H25.82V288h79.65v224h98.96V288z"/></svg>
+              Facebook <span aria-hidden="true">↗</span>
+            </a>
           </div>
         </div>
       </div>
@@ -248,7 +385,7 @@
   </main>
 
   <footer class="border-t border-slate-200/70 dark:border-slate-800/70">
-    <div class="light-muted mx-auto flex max-w-6xl flex-col gap-3 px-5 py-7 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
+    <div class="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-7 text-sm text-[#64748b] dark:text-[#9aa8bd] sm:flex-row sm:items-center sm:justify-between sm:px-8">
       <p>© <span id="year">2026</span> Edjay Galaw Tiana. Built with curiosity.</p>
       <a class="transition hover:text-cyan-500" href="#home">Back to top ↑</a>
     </div>
@@ -271,6 +408,18 @@
       }
       setThemeControl();
     });
+    const birthDateParts = document.getElementById("birth-date").dateTime.split("-").map(Number);
+    const birthDate = new Date(birthDateParts[0], birthDateParts[1] - 1, birthDateParts[2]);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    if (today.getMonth() < birthDate.getMonth() || (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate())) {
+      age -= 1;
+    }
+    document.getElementById("age").textContent = age;
+    const searchDescription = `Edjay Galaw Tiana (Edjay Tiana), ${age}, is studying BSIT at SEAIT. He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat, Philippines.`;
+    document.querySelector('meta[name="description"]').content = searchDescription;
+    document.querySelector('meta[property="og:description"]').content = searchDescription;
+    document.querySelector('meta[name="twitter:description"]').content = searchDescription;
     document.getElementById("year").textContent = new Date().getFullYear();
   </script>
 </body>
