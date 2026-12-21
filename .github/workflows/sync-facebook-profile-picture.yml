@@ -52,6 +52,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- index.html sitemap.xml assets/profile-photo.jpg Pictures
+          git add -- '*.html' sitemap.xml assets/profile-photo.jpg Pictures
           git commit -m "Update Facebook profile picture"
           git push origin HEAD:main

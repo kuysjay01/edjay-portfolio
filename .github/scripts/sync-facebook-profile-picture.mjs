@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const accessToken = process.env.FACEBOOK_ACCESS_TOKEN;
@@ -243,6 +243,13 @@ sitemap = replaceRequired(
   absoluteImageUrl,
   "sitemap profile image URL",
 );
+sitemap = replaceRequired(
+  sitemap,
+  /(<lastmod>)\d{4}-\d{2}-\d{2}(<\/lastmod>)/g,
+  `$1${today}$2`,
+  "sitemap last-modified date",
+  8,
+);
 
 if (currentImage) {
   const previousDigest = createHash("sha256").update(currentImage).digest("hex");
@@ -251,6 +258,21 @@ if (currentImage) {
 await archiveImage(image, digest, today);
 await writeFile(currentPhotoPath, image);
 await writeFile(pagePath, page);
+for (const filename of await readdir(repositoryRoot)) {
+  if (!filename.endsWith(".html") || filename === "index.html") {
+    continue;
+  }
+  const otherPagePath = path.join(repositoryRoot, filename);
+  let otherPage = await readFile(otherPagePath, "utf8");
+  otherPage = replaceRequired(
+    otherPage,
+    /https:\/\/kuysjay01\.github\.io\/edjay-portfolio\/assets\/profile-photo\.jpg(?:\?[^"'\s<]*)?/g,
+    absoluteImageUrl,
+    `${filename} profile image URL`,
+    2,
+  );
+  await writeFile(otherPagePath, otherPage);
+}
 await writeFile(sitemapPath, sitemap);
 
 if (process.env.GITHUB_OUTPUT) {

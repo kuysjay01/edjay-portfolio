@@ -11,4 +11,39 @@
       <image:title>Edjay Galaw Tiana</image:title>
     </image:image>
   </url>
+  <url>
+    <loc>https://kuysjay01.github.io/edjay-portfolio/about.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://kuysjay01.github.io/edjay-portfolio/family.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://kuysjay01.github.io/edjay-portfolio/education.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://kuysjay01.github.io/edjay-portfolio/experience.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kuysjay01.github.io/edjay-portfolio/skills.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kuysjay01.github.io/edjay-portfolio/projects.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kuysjay01.github.io/edjay-portfolio/connect.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.6</priority>
+  </url>
 </urlset>
