@@ -165,14 +165,18 @@
   <header class="sticky top-0 z-40 border-b border-slate-300/70 bg-slate-50/[0.85] backdrop-blur-xl dark:border-slate-700/50 dark:bg-slate-950/80">
     <nav aria-label="Main navigation" class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
       <a href="#home" class="shrink-0 font-display text-lg font-bold tracking-tight" aria-label="Edjay Tiana home">Edjay Tiana</a>
-      <div class="order-3 flex w-full items-center gap-5 overflow-x-auto whitespace-nowrap pb-1 text-sm font-medium md:order-none md:w-auto md:gap-8">
-        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="about.html">About</a>
-        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="family.html">Family</a>
-        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="education.html">Education</a>
-        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="experience.html">Experience</a>
-        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="skills.html">Skills</a>
-        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="projects.html">Projects</a>
-        <a class="text-[#64748b] transition hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:text-cyan-300" href="connect.html">Connect</a>
+      <button id="sidebar-toggle" type="button" class="inline-flex items-center gap-2 rounded-full border border-slate-300/70 px-4 py-2 text-sm font-medium transition hover:border-cyan-500 hover:text-cyan-600 dark:border-slate-700 dark:hover:text-cyan-300" aria-controls="site-sidebar" aria-expanded="false" aria-label="Toggle leftbar" title="Toggle leftbar">
+        <span aria-hidden="true">☰</span><span class="hidden sm:inline">Toggle leftbar</span>
+      </button>
+      <div id="site-sidebar" class="fixed left-0 top-[73px] z-50 hidden h-[calc(100vh-73px)] w-72 overflow-y-auto border-r border-slate-300/70 bg-slate-50 p-5 shadow-xl dark:border-slate-700 dark:bg-slate-950">
+        <div class="mb-4 font-display text-lg font-semibold">Navigation</div>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="about.html">About</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="family.html">Family</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="education.html">Education</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="experience.html">Experience</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="skills.html">Skills</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="projects.html">Projects</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="connect.html">Connect</a>
       </div>
       <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-500 dark:border-slate-700" aria-label="Switch to light theme" title="Switch theme">
         <span id="theme-icon" aria-hidden="true">☼</span>

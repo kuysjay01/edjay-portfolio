@@ -1,6 +1,33 @@
 const themeToggle = document.getElementById("theme-toggle");
 const themeIcon = document.getElementById("theme-icon");
 
+const sidebarToggle = document.getElementById("sidebar-toggle");
+const sidebar = document.getElementById("site-sidebar");
+
+if (sidebarToggle && sidebar) {
+  const setSidebarOpen = (isOpen) => {
+    sidebar.classList.toggle("hidden", !isOpen);
+    sidebarToggle.setAttribute("aria-expanded", String(isOpen));
+  };
+
+  sidebarToggle.addEventListener("click", () => {
+    setSidebarOpen(sidebar.classList.contains("hidden"));
+  });
+
+  sidebar.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLAnchorElement) {
+      setSidebarOpen(false);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !sidebar.classList.contains("hidden")) {
+      setSidebarOpen(false);
+      sidebarToggle.focus();
+    }
+  });
+}
+
 if (themeToggle && themeIcon) {
   const setThemeControl = () => {
     const light = !document.documentElement.classList.contains("dark");
