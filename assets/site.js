@@ -5,10 +5,23 @@ const sidebarToggle = document.getElementById("sidebar-toggle");
 const sidebar = document.getElementById("site-sidebar");
 
 if (sidebarToggle && sidebar) {
+  const desktopViewport = window.matchMedia("(min-width: 768px)");
+  const main = document.getElementById("main");
+  const footer = document.querySelector("footer");
+
   const setSidebarOpen = (isOpen) => {
     sidebar.classList.toggle("hidden", !isOpen);
+    sidebar.classList.toggle("md:hidden", !isOpen);
+    sidebar.classList.toggle("md:block", isOpen);
+    main?.classList.toggle("md:ml-72", isOpen);
+    footer?.classList.toggle("md:ml-72", isOpen);
     sidebarToggle.setAttribute("aria-expanded", String(isOpen));
   };
+
+  setSidebarOpen(desktopViewport.matches);
+  desktopViewport.addEventListener("change", (event) => {
+    setSidebarOpen(event.matches);
+  });
 
   sidebarToggle.addEventListener("click", () => {
     setSidebarOpen(sidebar.classList.contains("hidden"));

@@ -56,7 +56,7 @@
       <button id="sidebar-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-600 dark:border-slate-700 dark:hover:text-cyan-300" aria-controls="site-sidebar" aria-expanded="false" aria-label="Toggle leftbar">
         <span aria-hidden="true">☰</span>
       </button>
-      <div id="site-sidebar" class="fixed left-0 top-[73px] z-50 hidden h-[calc(100vh-73px)] w-72 overflow-y-auto border-r border-slate-300/70 bg-slate-50 p-5 shadow-xl dark:border-slate-700 dark:bg-slate-950">
+      <div id="site-sidebar" class="fixed left-0 top-[73px] z-50 hidden md:block h-[calc(100vh-73px)] w-72 overflow-y-auto border-r border-slate-300/70 bg-slate-50 p-5 shadow-xl dark:border-slate-700 dark:bg-slate-950">
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="index.html#home">Home</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="about.html">About</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="family.html">Family</a>
@@ -71,7 +71,7 @@
       </button>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="md:ml-72 transition-[margin]">
     <section id="projects" aria-labelledby="projects-title" class="border-y border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
       <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
         <div class="mb-10 flex flex-wrap items-end justify-between gap-5">
@@ -110,11 +110,11 @@
       </div>
     </section>
   </main>
-  <footer class="border-t border-slate-200/70 dark:border-slate-800/70">
+  <footer class="md:ml-72 transition-[margin] border-t border-slate-200/70 dark:border-slate-800/70">
     <div class="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-7 text-sm text-[#64748b] dark:text-[#9aa8bd] sm:flex-row sm:items-center sm:justify-between sm:px-8">
       <p>© <span id="year">2026</span> Edjay Galaw Tiana. Built with curiosity.</p>
     </div>
   </footer>
-  <script src="assets/site.js?v=9188449"></script>
+  <script src="assets/site.js?v=desktop-sidebar-1"></script>
 </body>
 </html>
