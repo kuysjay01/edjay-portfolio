@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b1020">
-  <meta name="description" content="Learn about Edjay Galaw Tiana, his BSIT studies, software interests, and approach to learning.">
+  <meta name="description" content="Education and qualifications of Edjay Galaw Tiana, including BSIT studies and Cookery NC II.">
   <meta name="author" content="Edjay Galaw Tiana">
   <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="canonical" href="https://kuysjay01.github.io/edjay-portfolio/about.html">
+  <link rel="canonical" href="https://kuysjay01.github.io/edjay-portfolio/education.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="About | Edjay Galaw Tiana">
-  <meta property="og:description" content="Learn about Edjay Galaw Tiana, his BSIT studies, software interests, and approach to learning.">
-  <meta property="og:url" content="https://kuysjay01.github.io/edjay-portfolio/about.html">
+  <meta property="og:title" content="Education | Edjay Galaw Tiana">
+  <meta property="og:description" content="Education and qualifications of Edjay Galaw Tiana, including BSIT studies and Cookery NC II.">
+  <meta property="og:url" content="https://kuysjay01.github.io/edjay-portfolio/education.html">
   <meta property="og:image" content="https://kuysjay01.github.io/edjay-portfolio/assets/profile-photo.jpg">
   <meta property="og:image:alt" content="Portrait of Edjay Galaw Tiana">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="About | Edjay Galaw Tiana">
-  <meta name="twitter:description" content="Learn about Edjay Galaw Tiana, his BSIT studies, software interests, and approach to learning.">
+  <meta name="twitter:title" content="Education | Edjay Galaw Tiana">
+  <meta name="twitter:description" content="Education and qualifications of Edjay Galaw Tiana, including BSIT studies and Cookery NC II.">
   <meta name="twitter:image" content="https://kuysjay01.github.io/edjay-portfolio/assets/profile-photo.jpg">
-  <title>About | Edjay Galaw Tiana</title>
+  <title>Education | Edjay Galaw Tiana</title>
   <script>
     try {
       if (localStorage.getItem("portfolio-theme") === "dark") {
@@ -53,34 +53,57 @@
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-cyan-300 focus:px-4 focus:py-2 focus:text-slate-950">Skip to content</a>
   <header class="sticky top-0 z-40 border-b border-slate-300/70 bg-slate-50/[0.85] backdrop-blur-xl dark:border-slate-700/50 dark:bg-slate-950/80">
     <nav aria-label="Main navigation" class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
+      <div class="flex items-center gap-3">
       <button id="sidebar-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-600 dark:border-slate-700 dark:hover:text-cyan-300" aria-controls="site-sidebar" aria-expanded="false" aria-label="Toggle leftbar">
         <span aria-hidden="true">☰</span>
       </button>
+      <form id="family-search-form" role="search" class="relative w-32 sm:w-64">
+        <label for="family-search" class="sr-only">Search for a person</label>
+        <input id="family-search" type="search" autocomplete="off" placeholder="Search for a person" class="w-full rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm text-[#202122] outline-none transition placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <ul id="family-search-results" class="absolute left-0 right-0 top-full z-50 mt-2 hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900" aria-live="polite"></ul>
+        <p id="family-search-empty" class="absolute left-0 right-0 top-full z-50 mt-2 hidden rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#64748b] shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-[#9aa8bd]" aria-live="polite">No matching names found.</p>
+      </form>
+      </div>
       <div id="site-sidebar" class="fixed left-0 top-[73px] z-50 hidden md:block h-[calc(100vh-73px)] w-72 overflow-y-auto border-r border-slate-300/70 bg-slate-50 p-5 shadow-xl dark:border-slate-700 dark:bg-slate-950">
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="index.html#home">Home</a>
-        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="about.html" aria-current="page">About</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="about.html">About</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="family.html">Family</a>
-        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="education.html">Education</a>
+        <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="education.html" aria-current="page">Education</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="experience.html">Experience</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="skills.html">Skills</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="projects.html">Projects</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="connect.html">Accounts</a>
       </div>
+      <div class="ml-auto flex items-center gap-3">
+      <label for="language-select" class="sr-only">Choose language</label>
+      <select id="language-select" class="w-20 rounded-xl border border-slate-300 bg-white px-2 py-2.5 text-sm text-[#202122] outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:w-auto">
+        <option value="en">English</option>
+        <option value="tl">Tagalog</option>
+        <option value="ceb">Cebuano</option>
+        <option value="blaan">Bla'an</option>
+      </select>
       <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-500 dark:border-slate-700" aria-label="Switch to light theme" title="Switch theme">
         <span id="theme-icon" aria-hidden="true">☼</span>
       </button>
+      </div>
     </nav>
   </header>
   <main id="main" class="md:ml-72 transition-[margin]">
-    <section id="about" aria-labelledby="about-title" class="border-t border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
-      <div class="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 md:grid-cols-[.7fr_1.3fr] md:py-24">
-        <div>
-          <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">01 / About</p>
-          <h1 id="about-title" class="font-display text-3xl font-bold sm:text-4xl">Learning by building.</h1>
-        </div>
-        <div class="max-w-3xl space-y-5 text-lg leading-8 text-[#64748b] dark:text-[#9aa8bd]">
-          <p>I’m a Bachelor of Science in Information Technology student at <strong class="text-slate-800 dark:text-slate-100">South East Asian Institute of Technology, Inc. (SEAIT)</strong>. I like creating accessible, useful software—from data-driven web apps to mobile tools that make everyday tasks a little easier.</p>
-          <p>Beyond application development, I’m interested in connected systems, Arduino projects, networking, and Piso WiFi setup. I value clear problem-solving, steady learning, and technology that serves its community.</p>
+    <section id="education" aria-labelledby="education-title" class="border-t border-slate-200/70 bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/30">
+      <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-24">
+        <p class="mb-3 text-sm font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">02 / Education</p>
+        <h1 id="education-title" class="font-display text-3xl font-bold sm:text-4xl">Education and qualifications</h1>
+        <div class="mt-8 grid gap-5 md:grid-cols-2">
+          <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <p class="text-sm font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">Current studies</p>
+            <h3 class="mt-3 font-display text-xl font-semibold">Bachelor of Science in Information Technology (BSIT)</h3>
+            <p class="mt-2 text-[#64748b] dark:text-[#9aa8bd]">South East Asian Institute of Technology, Inc. (SEAIT)</p>
+          </article>
+          <article class="rounded-2xl border border-[#e4e8f0] bg-white p-6 dark:border-slate-400/[0.15] dark:bg-slate-900/80">
+            <p class="text-sm font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">2021–2023</p>
+            <h3 class="mt-3 font-display text-xl font-semibold">Columbio National High School</h3>
+            <p class="mt-2 leading-7 text-[#64748b] dark:text-[#9aa8bd]">Graduated from Grade 12 with a specialization in Cookery and earned a National Certificate II (NC II) in Cookery.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -90,6 +113,6 @@
       <p>© <span id="year">2026</span> Edjay Galaw Tiana. Built with curiosity.</p>
     </div>
   </footer>
-  <script src="assets/site.js?v=desktop-sidebar-1"></script>
+  <script src="../../assets/site.js?v=blaan-language-15"></script>
 </body>
 </html>

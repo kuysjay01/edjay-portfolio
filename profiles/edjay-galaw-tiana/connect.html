@@ -53,9 +53,17 @@
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-cyan-300 focus:px-4 focus:py-2 focus:text-slate-950">Skip to content</a>
   <header class="sticky top-0 z-40 border-b border-slate-300/70 bg-slate-50/[0.85] backdrop-blur-xl dark:border-slate-700/50 dark:bg-slate-950/80">
     <nav aria-label="Main navigation" class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
+      <div class="flex items-center gap-3">
       <button id="sidebar-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-600 dark:border-slate-700 dark:hover:text-cyan-300" aria-controls="site-sidebar" aria-expanded="false" aria-label="Toggle leftbar">
         <span aria-hidden="true">☰</span>
       </button>
+      <form id="family-search-form" role="search" class="relative w-32 sm:w-64">
+        <label for="family-search" class="sr-only">Search for a person</label>
+        <input id="family-search" type="search" autocomplete="off" placeholder="Search for a person" class="w-full rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm text-[#202122] outline-none transition placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <ul id="family-search-results" class="absolute left-0 right-0 top-full z-50 mt-2 hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900" aria-live="polite"></ul>
+        <p id="family-search-empty" class="absolute left-0 right-0 top-full z-50 mt-2 hidden rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#64748b] shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-[#9aa8bd]" aria-live="polite">No matching names found.</p>
+      </form>
+      </div>
       <div id="site-sidebar" class="fixed left-0 top-[73px] z-50 hidden md:block h-[calc(100vh-73px)] w-72 overflow-y-auto border-r border-slate-300/70 bg-slate-50 p-5 shadow-xl dark:border-slate-700 dark:bg-slate-950">
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="index.html#home">Home</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="about.html">About</a>
@@ -66,9 +74,18 @@
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="projects.html">Projects</a>
         <a class="mb-1 block rounded-xl px-3 py-2 text-sm font-medium text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300" href="connect.html" aria-current="page">Accounts</a>
       </div>
+      <div class="ml-auto flex items-center gap-3">
+      <label for="language-select" class="sr-only">Choose language</label>
+      <select id="language-select" class="w-20 rounded-xl border border-slate-300 bg-white px-2 py-2.5 text-sm text-[#202122] outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:w-auto">
+        <option value="en">English</option>
+        <option value="tl">Tagalog</option>
+        <option value="ceb">Cebuano</option>
+        <option value="blaan">Bla'an</option>
+      </select>
       <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-500 dark:border-slate-700" aria-label="Switch to light theme" title="Switch theme">
         <span id="theme-icon" aria-hidden="true">☼</span>
       </button>
+      </div>
     </nav>
   </header>
   <main id="main" class="md:ml-72 transition-[margin]">
@@ -104,6 +121,6 @@
       <p>© <span id="year">2026</span> Edjay Galaw Tiana. Built with curiosity.</p>
     </div>
   </footer>
-  <script src="assets/site.js?v=desktop-sidebar-1"></script>
+  <script src="../../assets/site.js?v=blaan-language-15"></script>
 </body>
 </html>

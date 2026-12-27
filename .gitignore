@@ -1,0 +1,7 @@
+admin/
+*.php
+*.sql
+.env
+.env.*
+*.log
+*.bak
