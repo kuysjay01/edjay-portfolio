@@ -1,0 +1,49 @@
+insert into public.profiles (
+  slug, full_name, nickname, relationship, birth_date, birthplace,
+  school, course, certificate, talents, experience, bio, photo_url, role
+) values
+  ('edjay', 'Edjay Galaw Tiana', 'EL2x', 'Son', '1999-05-19',
+   'Barangay Eday, Columbio, Sultan Kudarat',
+   'South East Asian Institute of Technology, Inc. (SEAIT)',
+   'Bachelor of Science in Information Technology (BSIT)',
+   'NC II in Cookery', 'Singing and coding',
+   'Web and mobile development using PHP, MySQL, JavaScript, Flutter, and Dart.',
+   'Edjay Galaw Tiana is a web and mobile developer studying BSIT at SEAIT.',
+   'assets/profile-photo.jpg', 'member'),
+  ('cherry', 'Cherry Galaw Tiana', 'Chen2x', 'Married', '1993-09-30',
+   'Eday, Columbio, Sultan Kudarat',
+   'Columbio National High School', null, null, 'Singing',
+   'Currently works in Reyad; this is her second time working abroad.',
+   'Cherry Galaw Tiana studied through Grade 7 at Columbio National High School.',
+   'profiles/cherry-galaw-tiana/cherry-galaw-tiana.jpg', 'member')
+on conflict (slug) do update set
+  full_name = excluded.full_name,
+  nickname = excluded.nickname,
+  relationship = excluded.relationship,
+  birth_date = excluded.birth_date,
+  birthplace = excluded.birthplace,
+  school = excluded.school,
+  course = excluded.course,
+  certificate = excluded.certificate,
+  talents = excluded.talents,
+  experience = excluded.experience,
+  bio = excluded.bio,
+  photo_url = excluded.photo_url;
+
+insert into public.profile_relations (profile_slug, related_slug, related_name, relation_type) values
+  ('edjay', null, 'Miguel Gusanan Tiana', 'parent'),
+  ('edjay', null, 'Elizabeth Galaw Tiana', 'parent'),
+  ('edjay', null, 'Randy Galaw Tiana', 'sibling'),
+  ('edjay', null, 'Cherry Galaw Tiana', 'sibling'),
+  ('edjay', null, 'Angelie Galaw Tiana', 'sibling'),
+  ('edjay', null, 'Johnfry Galaw Tiana', 'sibling'),
+  ('cherry', null, 'Miguel Gusanan Tiana', 'parent'),
+  ('cherry', null, 'Elizabeth Galaw Tiana', 'parent'),
+  ('cherry', null, 'Randy Galaw Tiana', 'sibling'),
+  ('cherry', null, 'Angelie Galaw Tiana', 'sibling'),
+  ('cherry', null, 'Edjay Galaw Tiana', 'sibling'),
+  ('cherry', null, 'Johnfry Galaw Tiana', 'sibling'),
+  ('cherry', null, 'Adonis Sakuling Tampungan', 'spouse'),
+  ('cherry', null, 'Lovy Joy Tiana Tampungan', 'child'),
+  ('cherry', null, 'Inie Joy Tiana Tampungan', 'child')
+on conflict (profile_slug, relation_type, related_name) do nothing;
