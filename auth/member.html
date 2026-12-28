@@ -118,10 +118,6 @@
     if (!slug) {
       window.location.href = "login.html";
     }
-    document.getElementById("logout").addEventListener("click", () => {
-      sessionStorage.clear();
-      window.location.href = "login.html";
-    });
     const accessToken = sessionStorage.getItem("family-access-token");
     if (!accessToken) {
       window.location.href = "login.html";
