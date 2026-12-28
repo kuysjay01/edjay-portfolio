@@ -289,7 +289,7 @@
     }
 
     async function loadRelations() {
-      const url = `${config.url}/rest/v1/profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=id,related_slug,related_name,relation_type&order=relation_type,related_name`;
+      const url = `${config.url}/rest/v1/family_profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=id,related_slug,related_name,relation_type&order=relation_type,related_name`;
       const response = await authenticatedFetch(url);
       if (!response.ok) throw new Error(await getResponseError(response, "Could not load family members."));
       const relations = await response.json();
@@ -319,7 +319,7 @@
         item.querySelector("button").addEventListener("click", async () => {
           if (!confirm("Remove this relation?")) return;
           try {
-            const response = await authenticatedFetch(`${config.url}/rest/v1/profile_relations?id=eq.${relation.id}`, {
+            const response = await authenticatedFetch(`${config.url}/rest/v1/family_profile_relations?id=eq.${relation.id}`, {
               method: "DELETE"
             });
             if (!response.ok) throw new Error(await getResponseError(response, "Could not remove this family member."));
@@ -339,12 +339,21 @@
         return;
       }
       showStatus("Loading your profile...");
-      const profileUrl = `${config.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=*`;
+      const profileUrl = `${config.url}/rest/v1/family_profiles?slug=eq.${encodeURIComponent(slug)}&select=*`;
       const response = await authenticatedFetch(profileUrl);
       if (!response.ok) throw new Error(await getResponseError(response, "Could not load your profile."));
       const rows = await response.json();
       if (!rows.length) {
         showStatus("No profile data was found for this account. Please contact the family administrator.", true);
+        return;
+      }
+      if (rows[0].role === "super_admin") {
+        window.location.replace("super-admin.html");
+        return;
+      }
+      if (rows[0].account_status === "disabled") {
+        clearSession();
+        window.location.replace("login.html?reason=account-disabled");
         return;
       }
       renderProfile(rows[0]);
@@ -365,7 +374,7 @@
       const form = event.currentTarget;
       const values = Object.fromEntries(new FormData(form));
       try {
-        const response = await authenticatedFetch(`${config.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}`, {
+        const response = await authenticatedFetch(`${config.url}/rest/v1/family_profiles?slug=eq.${encodeURIComponent(slug)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
           body: JSON.stringify(values)
@@ -384,7 +393,7 @@
       const name = nameInput.value.trim();
       if (!name) return;
       try {
-        const response = await authenticatedFetch(`${config.url}/rest/v1/profile_relations`, {
+        const response = await authenticatedFetch(`${config.url}/rest/v1/family_profile_relations`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
           body: JSON.stringify({

@@ -132,7 +132,7 @@
 
     async function loadFamily() {
       const response = await fetch(
-        `${config.url}/rest/v1/profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=related_slug,related_name,relation_type&order=relation_type,related_name`,
+        `${config.url}/rest/v1/family_profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=related_slug,related_name,relation_type&order=relation_type,related_name`,
         { headers: { apikey: config.publishableKey }, cache: "no-store" }
       );
       if (!response.ok) throw new Error("Could not load this profile's family details.");
@@ -187,7 +187,7 @@
       refreshInProgress = true;
       try {
         const response = await fetch(
-          `${config.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url`,
+          `${config.url}/rest/v1/family_profiles?slug=eq.${encodeURIComponent(slug)}&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url`,
           { headers: { apikey: config.publishableKey }, cache: "no-store" }
         );
         if (!response.ok) throw new Error("Could not load this profile. Please try again later.");

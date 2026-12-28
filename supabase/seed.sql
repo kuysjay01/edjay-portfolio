@@ -1,4 +1,8 @@
-insert into public.profiles (
+insert into public.family_profiles (slug, full_name, role)
+values ('super-admin', 'Super Admin', 'super_admin')
+on conflict (slug) do nothing;
+
+insert into public.family_profiles (
   slug, full_name, nickname, relationship, birth_date, birthplace,
   school, course, certificate, talents, experience, bio, photo_url, role
 ) values
@@ -30,7 +34,7 @@ on conflict (slug) do update set
   bio = excluded.bio,
   photo_url = excluded.photo_url;
 
-insert into public.profile_relations (profile_slug, related_slug, related_name, relation_type) values
+insert into public.family_profile_relations (profile_slug, related_slug, related_name, relation_type) values
   ('edjay', null, 'Miguel Gusanan Tiana', 'parent'),
   ('edjay', null, 'Elizabeth Galaw Tiana', 'parent'),
   ('edjay', null, 'Randy Galaw Tiana', 'sibling'),
@@ -48,19 +52,19 @@ insert into public.profile_relations (profile_slug, related_slug, related_name, 
   ('cherry', null, 'Inie Joy Tiana Tampungan', 'child')
 on conflict (profile_slug, relation_type, related_name) do nothing;
 
-update public.profiles as p
+update public.family_profiles as p
 set auth_user_id = u.id
 from auth.users as u
 where p.auth_user_id is null
   and lower(u.email) = lower(p.slug || '.fanyawan-davi-fam@gmail.com');
 
-update public.profile_relations as r
+update public.family_profile_relations as r
 set related_slug = p.slug
-from public.profiles as p
+from public.family_profiles as p
 where r.related_slug is null
   and lower(btrim(p.full_name)) = lower(btrim(r.related_name))
   and (
     select count(*)
-    from public.profiles matching_profile
+    from public.family_profiles matching_profile
     where lower(btrim(matching_profile.full_name)) = lower(btrim(r.related_name))
   ) = 1;

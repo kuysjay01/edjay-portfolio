@@ -161,7 +161,10 @@
     const childSelect = document.getElementById("child-name");
     const accountSession = window.FamilyAccountSession;
     if (accountSession.hasSession()) {
-      window.location.replace("member.html?v=family-profiles-1");
+      const dashboard = accountSession.getProfileSlug() === "super-admin"
+        ? "super-admin.html"
+        : "member.html?v=family-profiles-1";
+      window.location.replace(dashboard);
     }
 
     function updateChildOptions() {
@@ -177,6 +180,9 @@
     usernameInput.addEventListener("input", updateChildOptions);
     if (new URLSearchParams(window.location.search).get("reason") === "session-expired") {
       error.textContent = "Your session expired. Please sign in again.";
+      error.classList.remove("hidden");
+    } else if (new URLSearchParams(window.location.search).get("reason") === "account-disabled") {
+      error.textContent = "This account is disabled. Contact the Super Admin to recover it.";
       error.classList.remove("hidden");
     }
     form.addEventListener("submit", async (event) => {
@@ -217,13 +223,82 @@
           error.classList.remove("hidden");
           return;
         }
+        const profileResponse = await fetch(
+          `${window.SUPABASE_CONFIG.url}/rest/v1/family_profiles?slug=eq.${encodeURIComponent(profileSlug)}&select=slug,full_name,role,account_status&limit=1`,
+          {
+            headers: {
+              apikey: window.SUPABASE_CONFIG.publishableKey,
+              Authorization: `Bearer ${data.access_token}`
+            }
+          }
+        );
+        let profile;
+        let auditEnabled = true;
+        if (profileResponse.ok) {
+          const profiles = await profileResponse.json();
+          profile = profiles[0];
+        } else {
+          const profileError = await profileResponse.json();
+          if (profileError.code !== "42703") {
+            error.textContent = profileError.message || "Could not verify this family account.";
+            error.classList.remove("hidden");
+            return;
+          }
+          const legacyResponse = await fetch(
+            `${window.SUPABASE_CONFIG.url}/rest/v1/family_profiles?slug=eq.${encodeURIComponent(profileSlug)}&select=slug,full_name,role&limit=1`,
+            {
+              headers: {
+                apikey: window.SUPABASE_CONFIG.publishableKey,
+                Authorization: `Bearer ${data.access_token}`
+              }
+            }
+          );
+          if (!legacyResponse.ok) {
+            const legacyError = await legacyResponse.json();
+            error.textContent = legacyError.message || "Could not verify this family account.";
+            error.classList.remove("hidden");
+            return;
+          }
+          profile = (await legacyResponse.json())[0];
+          auditEnabled = false;
+        }
+        if (!profile) {
+          error.textContent = "No family profile is linked to this account. Contact the Super Admin.";
+          error.classList.remove("hidden");
+          return;
+        }
+        if (auditEnabled && profile.account_status !== "active") {
+          error.textContent = "This account is disabled. Contact the Super Admin to recover it.";
+          error.classList.remove("hidden");
+          return;
+        }
+        if (auditEnabled) {
+          const auditResponse = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/rpc/record_current_login`, {
+            method: "POST",
+            headers: {
+              apikey: window.SUPABASE_CONFIG.publishableKey,
+              Authorization: `Bearer ${data.access_token}`,
+              "Content-Type": "application/json"
+            },
+            body: "{}"
+          });
+          if (!auditResponse.ok) {
+            const auditError = await auditResponse.json();
+            error.textContent = auditError.message || "Could not record this login. Please try again or contact the Super Admin.";
+            error.classList.remove("hidden");
+            return;
+          }
+        }
         accountSession.save({
           accessToken: data.access_token,
           refreshToken: data.refresh_token,
           profileSlug,
           childName
         });
-        window.location.replace("member.html?v=family-profiles-1");
+        const dashboard = profile.role === "super_admin"
+          ? "super-admin.html"
+          : "member.html?v=family-profiles-1";
+        window.location.replace(dashboard);
       } catch {
         error.textContent = "Could not reach the family account service. Check your connection and try again.";
         error.classList.remove("hidden");

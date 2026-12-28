@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fanyawan &amp; Davi Fam | Super Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../assets/supabase-config.js"></script>
+  <script src="../assets/family-session.js"></script>
+  <style>
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body { min-height: 100dvh; overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
+    header { padding-top: env(safe-area-inset-top, 0px); }
+    #admin-sidebar {
+      top: calc(72px + env(safe-area-inset-top, 0px));
+      bottom: env(safe-area-inset-bottom, 0px);
+      padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    main.admin-main { grid-template-columns: minmax(0, 1fr); }
+    main.admin-main > * { min-width: 0; }
+    #account-edit-form input, #account-edit-form textarea { min-width: 0; width: 100%; font-size: 16px; }
+    @media (max-width: 767px) {
+      #admin-sidebar {
+        width: min(18rem, 86vw);
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 220ms ease, visibility 0s linear 220ms;
+      }
+      #admin-sidebar.is-open { transform: translateX(0); visibility: visible; transition: transform 220ms ease; }
+      #admin-sidebar-backdrop { transition: opacity 220ms ease; }
+      #admin-sidebar-backdrop.is-visible { opacity: 1; }
+      main.admin-main { padding: 1rem max(.75rem, env(safe-area-inset-right, 0px)) 1rem max(.75rem, env(safe-area-inset-left, 0px)); }
+      main.admin-main > section { padding: 1rem; }
+    }
+    @media (min-width: 768px) {
+      #admin-sidebar { transform: none; visibility: visible; }
+      main.admin-main { width: min(calc(100% - 18rem), 72rem); max-width: none; margin-left: 18rem; margin-right: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      #admin-sidebar, #admin-sidebar-backdrop { transition: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <header class="sticky top-0 z-50 border-b border-slate-800 bg-slate-900/95 backdrop-blur-xl">
+    <div class="flex w-full items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-8 sm:py-4 md:pl-72">
+      <div class="flex min-w-0 flex-1 items-center gap-3">
+        <button id="admin-sidebar-toggle" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-700 text-lg md:hidden" aria-controls="admin-sidebar" aria-expanded="false" aria-label="Open admin menu"><span id="admin-sidebar-icon" aria-hidden="true">☰</span></button>
+        <img src="../assets/fanyawan-davi-fam-logo.png" alt="Fanyawan &amp; Davi Fam logo" class="h-10 w-10 shrink-0 rounded-full object-contain">
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[10px] uppercase tracking-widest text-cyan-400 sm:text-xs">Fanyawan &amp; Davi Fam · Super Admin</p>
+          <h1 id="admin-name" class="truncate font-serif text-xl sm:text-2xl">Account Management</h1>
+        </div>
+      </div>
+      <button id="admin-logout" type="button" class="min-h-11 shrink-0 rounded-lg border border-red-500/40 px-3 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/10">Logout</button>
+    </div>
+  </header>
+  <button id="admin-sidebar-backdrop" type="button" class="fixed inset-0 z-30 hidden bg-slate-950/70 opacity-0 backdrop-blur-sm md:hidden" aria-label="Close admin menu" aria-hidden="true" tabindex="-1"></button>
+  <aside id="admin-sidebar" class="fixed bottom-0 left-0 top-[73px] z-40 hidden w-72 overflow-y-auto border-r border-slate-800 bg-slate-900 p-5 shadow-xl" aria-label="Super Admin menu" aria-hidden="true">
+    <nav aria-label="Account management navigation" class="flex flex-col gap-1">
+      <a href="#accounts" class="block min-h-11 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Manage accounts</a>
+      <a href="#activity" class="block min-h-11 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Login &amp; update history</a>
+      <button id="sidebar-logout" type="button" class="mt-3 block min-h-11 w-full rounded-xl px-3 py-2.5 text-left text-sm text-red-200 hover:bg-slate-800">Logout</button>
+    </nav>
+  </aside>
+  <p id="admin-status" class="mx-auto mt-5 hidden max-w-5xl rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-sm text-cyan-100 md:ml-[19rem]" role="status" aria-live="polite"></p>
+  <main id="admin-app" class="admin-main mx-auto grid max-w-6xl gap-4 px-5 py-8 md:ml-72 md:gap-6" hidden>
+    <section id="accounts" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Family accounts</p>
+          <h2 class="mt-1 font-serif text-2xl">Manage accounts</h2>
+          <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Edit member profile details, temporarily disable access, or restore an account. Account removal is reversible; sign-in credentials remain managed by Supabase.</p>
+        </div>
+        <p id="account-counts" class="text-sm text-slate-300" aria-live="polite"></p>
+      </div>
+      <div class="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <label class="sr-only" for="account-search">Search family accounts</label>
+        <input id="account-search" type="search" placeholder="Search by name or profile slug" class="min-h-11 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+        <label class="sr-only" for="account-status-filter">Filter accounts by status</label>
+        <select id="account-status-filter" class="min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+          <option value="all">All account statuses</option>
+          <option value="active">Active</option>
+          <option value="disabled">Disabled</option>
+        </select>
+      </div>
+      <div id="account-list" class="mt-4 grid gap-3 lg:grid-cols-2" aria-live="polite"></div>
+    </section>
+    <section id="activity" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+      <div>
+        <p class="text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Audit trail</p>
+        <h2 class="mt-1 font-serif text-2xl">Login &amp; update history</h2>
+        <p class="mt-2 text-sm leading-6 text-slate-400">Shows sign-ins and profile, family, and account-status changes recorded after audit logging is enabled.</p>
+      </div>
+      <div class="mt-5 grid gap-3 sm:grid-cols-2">
+        <label class="sr-only" for="activity-account-filter">Filter history by family account</label>
+        <select id="activity-account-filter" class="min-h-11 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+          <option value="">All family accounts</option>
+        </select>
+        <label class="sr-only" for="activity-type-filter">Filter history by activity type</label>
+        <select id="activity-type-filter" class="min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+          <option value="">All activity</option>
+          <option value="login">Logins</option>
+          <option value="profile_updated">Profile updates</option>
+          <option value="account_deactivated">Accounts disabled</option>
+          <option value="account_restored">Accounts recovered</option>
+          <option value="family_relation_added">Family members added</option>
+          <option value="family_relation_removed">Family members removed</option>
+          <option value="family_relation_updated">Family relations updated</option>
+        </select>
+      </div>
+      <div id="activity-list" class="mt-4 grid gap-3" aria-live="polite"></div>
+      <button id="activity-more" type="button" class="mt-4 hidden min-h-11 rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800">Load older history</button>
+    </section>
+  </main>
+  <div id="account-edit-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/80 px-3 py-5 backdrop-blur-sm sm:px-5" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="max-h-[calc(100dvh-2.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:p-6">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[.16em] text-cyan-400">Member account</p>
+          <h2 id="edit-title" class="mt-1 font-serif text-2xl">Edit profile details</h2>
+        </div>
+        <button id="edit-close" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-700 text-xl" aria-label="Close edit form">×</button>
+      </div>
+      <form id="account-edit-form" class="mt-5 grid gap-3 sm:grid-cols-2">
+        <label class="grid gap-1 text-sm text-slate-300">Full name<input name="full_name" required maxlength="200" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300">Nickname<input name="nickname" maxlength="200" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300">Relationship<input name="relationship" maxlength="100" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300">Birth date<input name="birth_date" type="date" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300">Birthplace<input name="birthplace" maxlength="300" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300">School<input name="school" maxlength="300" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300">Course<input name="course" maxlength="200" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300">Certificate<input name="certificate" maxlength="300" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300 sm:col-span-2">Talents<input name="talents" maxlength="1000" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <label class="grid gap-1 text-sm text-slate-300 sm:col-span-2">Experience<textarea name="experience" rows="3" maxlength="5000" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></textarea></label>
+        <label class="grid gap-1 text-sm text-slate-300 sm:col-span-2">About me<textarea name="bio" rows="4" maxlength="5000" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></textarea></label>
+        <label class="grid gap-1 text-sm text-slate-300 sm:col-span-2">Photo URL<input name="photo_url" maxlength="1000" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100"></label>
+        <div class="flex flex-wrap justify-end gap-3 pt-2 sm:col-span-2">
+          <button id="edit-cancel" type="button" class="min-h-11 rounded-lg border border-slate-700 px-4 py-2">Cancel</button>
+          <button type="submit" class="min-h-11 rounded-lg bg-cyan-500 px-4 py-2 font-bold text-slate-950">Save details</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const config = window.SUPABASE_CONFIG;
+      const accountSession = window.FamilyAccountSession;
+      const profileSlug = accountSession.getProfileSlug();
+      const statusBox = document.getElementById("admin-status");
+      const app = document.getElementById("admin-app");
+      const accountList = document.getElementById("account-list");
+      const activityList = document.getElementById("activity-list");
+      const accountSearch = document.getElementById("account-search");
+      const accountStatusFilter = document.getElementById("account-status-filter");
+      const activityAccountFilter = document.getElementById("activity-account-filter");
+      const activityTypeFilter = document.getElementById("activity-type-filter");
+      const activityMore = document.getElementById("activity-more");
+      const editModal = document.getElementById("account-edit-modal");
+      const editForm = document.getElementById("account-edit-form");
+      const editTitle = document.getElementById("edit-title");
+      const accountCounts = document.getElementById("account-counts");
+      let accessToken = accountSession.getAccessToken();
+      let refreshToken = accountSession.getRefreshToken();
+      let accounts = [];
+      let editingSlug = "";
+      let activityOffset = 0;
+      let isLoadingMore = false;
+
+      function showStatus(message, isError = false) {
+        statusBox.textContent = message;
+        statusBox.classList.remove("hidden", "border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100", "border-red-500/40", "bg-red-500/10", "text-red-200");
+        statusBox.classList.add(...(isError
+          ? ["border-red-500/40", "bg-red-500/10", "text-red-200"]
+          : ["border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100"]));
+      }
+
+      function hideStatus() {
+        statusBox.classList.add("hidden");
+      }
+
+      function signOut() {
+        accountSession.clear();
+        window.location.replace("login.html");
+      }
+
+      async function refreshSession() {
+        if (!refreshToken) return false;
+        const response = await fetch(`${config.url}/auth/v1/token?grant_type=refresh_token`, {
+          method: "POST",
+          headers: { apikey: config.publishableKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.access_token || !data.refresh_token) return false;
+        accessToken = data.access_token;
+        refreshToken = data.refresh_token;
+        accountSession.updateTokens(accessToken, refreshToken);
+        return true;
+      }
+
+      async function authenticatedFetch(url, options = {}) {
+        const request = () => fetch(url, {
+          ...options,
+          headers: {
+            ...options.headers,
+            apikey: config.publishableKey,
+            Authorization: `Bearer ${accessToken}`
+          }
+        });
+        let response = await request();
+        if (response.status === 401) {
+          if (await refreshSession()) response = await request();
+          else {
+            accountSession.clear();
+            window.location.replace("login.html?reason=session-expired");
+          }
+        }
+        return response;
+      }
+
+      async function responseError(response, fallback) {
+        try {
+          const data = await response.json();
+          if (data.code === "42703" || data.code === "PGRST202") {
+            return "Run supabase/account-management-migration.sql in the Supabase SQL Editor to enable account management and activity history.";
+          }
+          return data.message || data.msg || data.hint || fallback;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function addText(parent, tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        element.textContent = text;
+        parent.append(element);
+        return element;
+      }
+
+      function visibleAccounts() {
+        const query = accountSearch.value.trim().toLowerCase();
+        const selectedStatus = accountStatusFilter.value;
+        return accounts.filter((account) => {
+          const matchesQuery = !query || `${account.full_name} ${account.nickname || ""} ${account.slug}`.toLowerCase().includes(query);
+          return matchesQuery && (selectedStatus === "all" || account.account_status === selectedStatus);
+        });
+      }
+
+      function renderAccounts() {
+        const visible = visibleAccounts();
+        accountList.replaceChildren();
+        if (!visible.length) {
+          addText(accountList, "p", "rounded-xl border border-slate-800 p-5 text-sm text-slate-400 lg:col-span-2", accounts.length ? "No accounts match those filters." : "No family member accounts were found.");
+          return;
+        }
+        visible.forEach((account) => {
+          const card = document.createElement("article");
+          card.className = "min-w-0 rounded-xl border border-slate-800 bg-slate-950/50 p-4";
+          const row = document.createElement("div");
+          row.className = "flex flex-wrap items-start justify-between gap-3";
+          const identity = document.createElement("div");
+          identity.className = "min-w-0";
+          addText(identity, "h3", "break-words font-semibold text-slate-100", account.full_name);
+          addText(identity, "p", "mt-1 break-all text-xs text-slate-400", `/${account.slug}`);
+          const badge = addText(row, "span", `shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${account.account_status === "active" ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`, account.account_status === "active" ? "Active" : "Disabled");
+          badge.setAttribute("aria-label", `Account status: ${account.account_status}`);
+          row.prepend(identity);
+          card.append(row);
+          addText(card, "p", "mt-3 text-sm text-slate-400", account.relationship || "Relationship not specified");
+          addText(card, "p", "mt-1 text-xs text-slate-500", `Last profile update: ${account.updated_at ? new Date(account.updated_at).toLocaleString() : "Not available"}`);
+          const actions = document.createElement("div");
+          actions.className = "mt-4 flex flex-wrap gap-2";
+          const editButton = addText(actions, "button", "min-h-11 rounded-lg border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/10", "Edit details");
+          editButton.type = "button";
+          editButton.addEventListener("click", () => openEditor(account));
+          const stateButton = addText(actions, "button", `min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold ${account.account_status === "active" ? "border-amber-500/40 text-amber-200 hover:bg-amber-500/10" : "border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10"}`, account.account_status === "active" ? "Disable account" : "Recover account");
+          stateButton.type = "button";
+          stateButton.addEventListener("click", () => changeAccountStatus(account));
+          card.append(actions);
+          accountList.append(card);
+        });
+      }
+
+      async function loadAccounts() {
+        const url = `${config.url}/rest/v1/family_profiles?role=eq.member&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url,account_status,updated_at&order=full_name.asc`;
+        const response = await authenticatedFetch(url);
+        if (!response.ok) throw new Error(await responseError(response, "Could not load family accounts."));
+        accounts = await response.json();
+        const activeCount = accounts.filter((account) => account.account_status === "active").length;
+        accountCounts.textContent = `${accounts.length} total · ${activeCount} active · ${accounts.length - activeCount} disabled`;
+        renderAccounts();
+        const currentFilter = activityAccountFilter.value;
+        activityAccountFilter.replaceChildren(new Option("All family accounts", ""));
+        accounts.forEach((account) => activityAccountFilter.add(new Option(account.full_name, account.slug)));
+        if (accounts.some((account) => account.slug === currentFilter)) activityAccountFilter.value = currentFilter;
+      }
+
+      function openEditor(account) {
+        editingSlug = account.slug;
+        editTitle.textContent = `Edit ${account.full_name}`;
+        Object.keys(account).forEach((key) => {
+          if (editForm.elements[key]) editForm.elements[key].value = account[key] || "";
+        });
+        editModal.classList.remove("hidden");
+        editModal.classList.add("flex");
+        document.body.classList.add("overflow-hidden");
+        editForm.elements.full_name.focus();
+      }
+
+      function closeEditor() {
+        editModal.classList.add("hidden");
+        editModal.classList.remove("flex");
+        document.body.classList.remove("overflow-hidden");
+        editingSlug = "";
+      }
+
+      async function changeAccountStatus(account) {
+        const restore = account.account_status !== "active";
+        const action = restore ? "recover" : "disable";
+        if (!confirm(`${restore ? "Recover" : "Disable"} ${account.full_name}'s account? ${restore ? "They will be able to sign in again." : "They will not be able to sign in until the account is recovered."}`)) return;
+        try {
+          const response = await authenticatedFetch(`${config.url}/rest/v1/rpc/set_member_account_status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ target_slug: account.slug, recover_account: restore })
+          });
+          if (!response.ok) throw new Error(await responseError(response, `Could not ${action} this account.`));
+          await loadAccounts();
+          await loadActivity(true);
+          showStatus(restore ? `${account.full_name}'s account was recovered.` : `${account.full_name}'s account was disabled. It can be recovered later.`);
+        } catch (error) {
+          showStatus(error.message || `Could not ${action} this account.`, true);
+        }
+      }
+
+      function activityLabel(action) {
+        const labels = {
+          login: "Signed in",
+          profile_updated: "Profile details updated",
+          account_deactivated: "Account disabled",
+          account_restored: "Account recovered",
+          family_relation_added: "Family member added",
+          family_relation_removed: "Family member removed",
+          family_relation_updated: "Family relation updated"
+        };
+        return labels[action] || action;
+      }
+
+      function renderActivityDetails(details) {
+        if (!details || !Object.keys(details).length) return null;
+        const detailsElement = document.createElement("details");
+        detailsElement.className = "mt-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3";
+        addText(detailsElement, "summary", "cursor-pointer text-xs font-semibold text-cyan-200", "View recorded details");
+        const list = document.createElement("dl");
+        list.className = "mt-3 grid gap-3";
+        Object.entries(details).forEach(([key, value]) => {
+          const row = document.createElement("div");
+          row.className = "min-w-0 border-t border-slate-800 pt-2";
+          addText(row, "dt", "text-xs font-semibold text-slate-300", key.replaceAll("_", " "));
+          if (value && typeof value === "object" && ("before" in value || "after" in value)) {
+            const before = value.before === null ? "—" : String(value.before);
+            const after = value.after === null ? "—" : String(value.after);
+            addText(row, "dd", "mt-1 break-words text-xs text-slate-400", `Before: ${before}`);
+            addText(row, "dd", "mt-1 break-words text-xs text-slate-200", `After: ${after}`);
+          } else {
+            const summary = JSON.stringify(value);
+            addText(row, "dd", "mt-1 whitespace-pre-wrap break-words text-xs text-slate-400", summary === undefined ? "" : summary);
+          }
+          list.append(row);
+        });
+        detailsElement.append(list);
+        return detailsElement;
+      }
+
+      function renderActivity(entries, append) {
+        if (!append) activityList.replaceChildren();
+        if (!entries.length && !append) {
+          addText(activityList, "p", "rounded-xl border border-slate-800 p-5 text-sm text-slate-400", "No activity has been recorded yet. New sign-ins and changes will appear here.");
+          return;
+        }
+        entries.forEach((entry) => {
+          const card = document.createElement("article");
+          card.className = "min-w-0 rounded-xl border border-slate-800 bg-slate-950/50 p-4";
+          const heading = document.createElement("div");
+          heading.className = "flex flex-wrap items-start justify-between gap-2";
+          addText(heading, "h3", "font-semibold text-slate-100", activityLabel(entry.action));
+          addText(heading, "time", "text-xs text-slate-400", new Date(entry.created_at).toLocaleString());
+          const time = heading.querySelector("time");
+          time.dateTime = entry.created_at;
+          card.append(heading);
+          addText(card, "p", "mt-2 break-words text-sm text-slate-300", `Account: ${entry.target_profile_slug}`);
+          addText(card, "p", "mt-1 break-words text-xs text-slate-500", `By: ${entry.actor_profile_slug || "System"}`);
+          const details = renderActivityDetails(entry.details);
+          if (details) card.append(details);
+          activityList.append(card);
+        });
+      }
+
+      async function loadActivity(reset = false) {
+        if (isLoadingMore) return;
+        if (reset) activityOffset = 0;
+        isLoadingMore = true;
+        activityMore.disabled = true;
+        const params = new URLSearchParams({
+          select: "id,actor_profile_slug,target_profile_slug,action,details,created_at",
+          order: "created_at.desc,id.desc"
+        });
+        const targetSlug = activityAccountFilter.value;
+        const action = activityTypeFilter.value;
+        if (targetSlug) params.set("target_profile_slug", `eq.${targetSlug}`);
+        if (action) params.set("action", `eq.${action}`);
+        const start = activityOffset;
+        const end = start + 99;
+        try {
+          const response = await authenticatedFetch(`${config.url}/rest/v1/account_activity?${params}`, {
+            headers: { Range: `${start}-${end}` }
+          });
+          if (!response.ok) throw new Error(await responseError(response, "Could not load the activity history."));
+          const entries = await response.json();
+          renderActivity(entries, !reset);
+          activityOffset = start + entries.length;
+          activityMore.classList.toggle("hidden", entries.length < 100);
+        } finally {
+          isLoadingMore = false;
+          activityMore.disabled = false;
+        }
+      }
+
+      editForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!editingSlug) return;
+        const values = Object.fromEntries(new FormData(editForm));
+        values.birth_date = values.birth_date || null;
+        try {
+          const response = await authenticatedFetch(`${config.url}/rest/v1/family_profiles?slug=eq.${encodeURIComponent(editingSlug)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+            body: JSON.stringify(values)
+          });
+          if (!response.ok) throw new Error(await responseError(response, "Could not save the profile details."));
+          const account = accounts.find((item) => item.slug === editingSlug);
+          closeEditor();
+          await loadAccounts();
+          await loadActivity(true);
+          showStatus(`${account ? account.full_name : "Member"}'s profile details were saved and added to the activity history.`);
+        } catch (error) {
+          showStatus(error.message || "Could not save the profile details.", true);
+        }
+      });
+
+      document.getElementById("edit-close").addEventListener("click", closeEditor);
+      document.getElementById("edit-cancel").addEventListener("click", closeEditor);
+      editModal.addEventListener("click", (event) => {
+        if (event.target === editModal) closeEditor();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          closeEditor();
+          closeSidebar(true);
+        }
+      });
+      accountSearch.addEventListener("input", renderAccounts);
+      accountStatusFilter.addEventListener("change", renderAccounts);
+      activityAccountFilter.addEventListener("change", () => loadActivity(true).catch((error) => showStatus(error.message, true)));
+      activityTypeFilter.addEventListener("change", () => loadActivity(true).catch((error) => showStatus(error.message, true)));
+      activityMore.addEventListener("click", () => loadActivity(false).catch((error) => showStatus(error.message, true)));
+      document.getElementById("admin-logout").addEventListener("click", signOut);
+      document.getElementById("sidebar-logout").addEventListener("click", signOut);
+
+      const sidebar = document.getElementById("admin-sidebar");
+      const sidebarToggle = document.getElementById("admin-sidebar-toggle");
+      const sidebarBackdrop = document.getElementById("admin-sidebar-backdrop");
+      const sidebarIcon = document.getElementById("admin-sidebar-icon");
+      let sidebarOpen = false;
+      let sidebarCloseTimer = 0;
+
+      function syncSidebarViewport() {
+        if (window.matchMedia("(min-width: 768px)").matches) {
+          sidebarOpen = false;
+          window.clearTimeout(sidebarCloseTimer);
+          sidebar.classList.remove("hidden", "is-open");
+          sidebarBackdrop.classList.add("hidden");
+          sidebarBackdrop.classList.remove("is-visible");
+          sidebar.setAttribute("aria-hidden", "false");
+          sidebarToggle.setAttribute("aria-expanded", "true");
+          document.body.classList.remove("overflow-hidden");
+        } else if (!sidebarOpen) {
+          sidebar.classList.add("hidden");
+          sidebar.setAttribute("aria-hidden", "true");
+          sidebarToggle.setAttribute("aria-expanded", "false");
+        }
+      }
+
+      function setSidebarOpen(isOpen, restoreFocus = false) {
+        if (window.matchMedia("(min-width: 768px)").matches) return;
+        window.clearTimeout(sidebarCloseTimer);
+        sidebarOpen = isOpen;
+        sidebarToggle.setAttribute("aria-expanded", String(isOpen));
+        sidebarToggle.setAttribute("aria-label", isOpen ? "Close admin menu" : "Open admin menu");
+        sidebarIcon.textContent = isOpen ? "×" : "☰";
+        sidebar.setAttribute("aria-hidden", String(!isOpen));
+        sidebarBackdrop.setAttribute("aria-hidden", String(!isOpen));
+        if (isOpen) {
+          sidebar.classList.remove("hidden");
+          sidebarBackdrop.classList.remove("hidden");
+          document.body.classList.add("overflow-hidden");
+          window.requestAnimationFrame(() => {
+            if (!sidebarOpen) return;
+            sidebar.classList.add("is-open");
+            sidebarBackdrop.classList.add("is-visible");
+          });
+        } else {
+          sidebar.classList.remove("is-open");
+          sidebarBackdrop.classList.remove("is-visible");
+          document.body.classList.remove("overflow-hidden");
+          sidebarCloseTimer = window.setTimeout(() => {
+            if (!sidebarOpen) {
+              sidebar.classList.add("hidden");
+              sidebarBackdrop.classList.add("hidden");
+            }
+          }, 220);
+          if (restoreFocus) sidebarToggle.focus();
+        }
+      }
+
+      function closeSidebar(restoreFocus = false) {
+        if (sidebarOpen) setSidebarOpen(false, restoreFocus);
+      }
+
+      syncSidebarViewport();
+      window.addEventListener("resize", syncSidebarViewport, { passive: true });
+      sidebarToggle.addEventListener("click", () => setSidebarOpen(!sidebarOpen, sidebarOpen));
+      sidebarBackdrop.addEventListener("click", () => closeSidebar(true));
+      sidebar.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => closeSidebar()));
+
+      async function initialize() {
+        if (!config || !profileSlug || !accessToken) {
+          window.location.replace("login.html");
+          return;
+        }
+        showStatus("Verifying Super Admin access...");
+        const ownProfileResponse = await authenticatedFetch(
+          `${config.url}/rest/v1/family_profiles?slug=eq.${encodeURIComponent(profileSlug)}&select=slug,full_name,role,account_status&limit=1`
+        );
+        if (!ownProfileResponse.ok) throw new Error(await responseError(ownProfileResponse, "Could not verify Super Admin access."));
+        const ownProfiles = await ownProfileResponse.json();
+        const ownProfile = ownProfiles[0];
+        if (!ownProfile || ownProfile.role !== "super_admin") {
+          window.location.replace("member.html");
+          return;
+        }
+        if (ownProfile.account_status !== "active") {
+          accountSession.clear();
+          window.location.replace("login.html?reason=account-disabled");
+          return;
+        }
+        document.getElementById("admin-name").textContent = ownProfile.full_name || "Account Management";
+        app.hidden = false;
+        hideStatus();
+        const results = await Promise.allSettled([loadAccounts(), loadActivity(true)]);
+        const failed = results.find((result) => result.status === "rejected");
+        if (failed) showStatus(failed.reason.message || "Some account-management data could not be loaded.", true);
+      }
+
+      initialize().catch((error) => showStatus(error.message || "Could not open Super Admin account management.", true));
+    })();
+  </script>
+</body>
+</html>

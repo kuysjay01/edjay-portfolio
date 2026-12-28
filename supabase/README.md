@@ -4,15 +4,37 @@
 2. Open the Supabase SQL Editor.
 3. Run `migration.sql`.
 4. Run `seed.sql`.
-5. Add an auth user for the Super Admin and each family/child profile.
-6. Set `auth_user_id` on the matching row in `public.profiles`.
-7. Set `role = 'super_admin'` on only the Super Admin profile.
-8. Create a Storage bucket named `profile-photos` and allow public read access.
+5. In Supabase **Authentication → Users**, create the Super Admin Auth user with email `admin@fanyawan-davi-fam.local` and create Auth users for members.
+6. Link the Auth users to family profiles by matching the Super Admin email or each member's `<slug>.fanyawan-davi-fam@gmail.com` address to `auth.users.email`.
+7. Keep `role = 'super_admin'` only on the Super Admin profile.
+8. Run `account-management-migration.sql` to enable reversible account disabling and the audit history.
+9. Create a Storage bucket named `profile-photos` and allow public read access.
 
 Use the Supabase **Project URL** and **publishable/anon key** in the static website.
 Never commit or expose the `service_role` key or Facebook App Secret.
 
+After creating the Auth users, link them with the SQL Editor:
+
+```sql
+update public.family_profiles as p
+set auth_user_id = u.id
+from auth.users as u
+where p.auth_user_id is null
+  and lower(u.email) = case
+    when p.slug = 'super-admin' then 'admin@fanyawan-davi-fam.local'
+    else lower(p.slug || '.fanyawan-davi-fam@gmail.com')
+  end;
+```
+
 The shared family login accepts `admin` or `super admin` as the Super Admin username; select **Super Admin** and use the password for the Supabase Auth user `admin@fanyawan-davi-fam.local`.
+
+The Super Admin dashboard can edit member profile details, disable and recover member accounts, and review sign-in and profile/family changes. Disabling is reversible and keeps the Auth user and profile record; the family website denies disabled accounts access and hides their profile publicly. Permanent Auth-user deletion and login-email/password changes are not available from the static website because it must never contain a Supabase service-role key. Manage those credentials only in the Supabase Dashboard.
+
+The audit history starts when `account-management-migration.sql` is applied. It cannot show sign-ins or edits made before that migration.
+
+Family data uses `public.family_profiles` and `public.family_profile_relations` so it remains separate from other applications' `public.profiles` table in the shared Supabase project.
+
+The repository's public site uses a publishable key only. Do not add account-creation or Auth-user deletion endpoints to the static pages; provision Auth users in the Supabase Dashboard and link them to their profile records there or through the SQL Editor.
 
 Recommended auth model:
 - Email or password sign-in for each profile

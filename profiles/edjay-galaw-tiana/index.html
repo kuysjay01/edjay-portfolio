@@ -502,12 +502,12 @@
         try {
           if (!config || !config.url || !config.publishableKey) throw new Error("The family profile service is not configured.");
           setSyncStatus("Loading the latest family account information.");
-          const profileUrl = `${config.url}/rest/v1/profiles?slug=eq.${profileSlug}&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url`;
+          const profileUrl = `${config.url}/rest/v1/family_profiles?slug=eq.${profileSlug}&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url`;
           const profiles = await fetchRows(profileUrl, "Profile");
           if (!profiles.length) throw new Error("The Edjay account profile could not be found.");
           const profile = profiles[0];
           const renderedProfile = renderProfile(profile);
-          const relationsUrl = `${config.url}/rest/v1/profile_relations?profile_slug=eq.${profileSlug}&select=related_name,relation_type&order=relation_type,related_name`;
+          const relationsUrl = `${config.url}/rest/v1/family_profile_relations?profile_slug=eq.${profileSlug}&select=related_name,relation_type&order=relation_type,related_name`;
           try {
             const relations = await fetchRows(relationsUrl, "Family relationships");
             renderRelations(relations, renderedProfile.name);
