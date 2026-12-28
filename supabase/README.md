@@ -36,6 +36,8 @@ Family data uses `public.family_profiles` and `public.family_profile_relations` 
 
 The repository's public site uses a publishable key only. Do not add account-creation or Auth-user deletion endpoints to the static pages; provision Auth users in the Supabase Dashboard and link them to their profile records there or through the SQL Editor.
 
+Every active `family_profiles` member can use the shared public website at `auth/profile.html?slug=<profile-slug>`. The member dashboard's **View My Website** button opens that page; its Home, About, Family, Education, Experience, Skills, Projects, and Accounts sections are generated from the member profile. Newly added active member rows appear in `auth/members.html` automatically, without creating separate page files. The Pages workflow refreshes the sitemap from active profiles nightly, and the public directory also lists active profiles automatically. Google controls when and whether it indexes each profile, so search visibility is not immediate or guaranteed.
+
 Family members can upload or replace their own JPG, PNG, or WebP profile picture (maximum 5 MB) from **My Profile**. Photos are publicly viewable on profiles; storage uploads and deletion are restricted to the active member's own profile folder. Super Admin accounts do not use the member photo uploader.
 
 Recommended auth model:

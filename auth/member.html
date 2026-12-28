@@ -79,7 +79,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <button id="theme-toggle" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-700" aria-label="Switch theme"><span id="theme-icon" aria-hidden="true">☾</span></button>
-        <a id="view-profile" href="#" class="hidden rounded-lg border border-slate-700 px-3 py-2 text-sm sm:block">View My Profile</a>
+        <a id="view-profile" href="#" class="hidden rounded-lg border border-slate-700 px-3 py-2 text-sm sm:block">View My Website</a>
       </div>
     </div>
   </header>
@@ -103,6 +103,7 @@
         <p class="mb-2 text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Public Home Preview</p>
         <h2 id="home-name" class="font-serif text-4xl">Member</h2>
         <p id="home-nickname" class="mt-2 text-sm text-slate-400"></p>
+        <a id="preview-website" href="#" class="mt-4 inline-flex min-h-11 items-center rounded-lg bg-cyan-500 px-4 py-2 font-bold text-slate-950">View My Website</a>
       </div>
       <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <article class="font-serif text-base leading-7 sm:text-lg">
@@ -289,7 +290,9 @@
       currentPhotoUrl = profile.photo_url || "";
       renderPhoto(currentPhotoUrl, profile.full_name);
 
-      document.getElementById("view-profile").href = `profile.html?slug=${encodeURIComponent(slug)}`;
+      const websiteUrl = `profile.html?slug=${encodeURIComponent(slug)}`;
+      document.getElementById("view-profile").href = websiteUrl;
+      document.getElementById("preview-website").href = websiteUrl;
       const form = document.getElementById("profile-form");
       Object.keys(profile).forEach((key) => {
         if (form.elements[key]) form.elements[key].value = profile[key] || "";

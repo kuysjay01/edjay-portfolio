@@ -3,22 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Family Member Profile</title>
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="Public family member website.">
+  <link id="profile-canonical" rel="canonical" href="">
+  <meta property="og:type" content="profile">
+  <meta property="og:url" content="">
+  <meta property="og:title" content="Family Member Website">
+  <meta property="og:description" content="Public family member website.">
+  <meta property="og:image" content="">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Family Member Website">
+  <meta name="twitter:description" content="Public family member website.">
+  <meta name="twitter:image" content="">
+  <script id="profile-structured-data" type="application/ld+json">{}</script>
+  <title>Family Member Website</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="../assets/supabase-config.js"></script>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
   <header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-900/95 backdrop-blur-xl">
-    <nav class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 sm:px-8" aria-label="Profile navigation">
-      <div class="flex items-center gap-4 text-sm">
-        <a href="../profiles/edjay-galaw-tiana/index.html" aria-label="Fanyawan &amp; Davi Fam home">
+    <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8" aria-label="Member website navigation">
+      <div class="flex items-center gap-3">
+        <a id="profile-home-link" href="#home" aria-label="Member homepage">
           <img src="../assets/fanyawan-davi-fam-logo.png" alt="Fanyawan &amp; Davi Fam logo" class="h-10 w-10 rounded-full object-contain">
         </a>
-        <a href="#home" class="text-cyan-300 hover:underline">Home</a>
-        <a href="#about" class="text-slate-300 hover:underline">About</a>
-        <a href="#family" class="text-slate-300 hover:underline">Family</a>
       </div>
-      <a href="../profiles/edjay-galaw-tiana/index.html" class="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:border-cyan-400">Edjay's Homepage</a>
+      <div class="flex flex-wrap items-center justify-center gap-1 text-xs sm:text-sm">
+        <a href="#home" class="rounded-lg px-2 py-2 text-cyan-300 hover:bg-slate-800">Home</a>
+        <a href="#about" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">About</a>
+        <a href="#family" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">Family</a>
+        <a href="#education" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">Education</a>
+        <a href="#experience" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">Experience</a>
+        <a href="#skills" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">Skills</a>
+        <a href="#projects" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">Projects</a>
+        <a href="#accounts" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">Accounts</a>
+        <a href="members.html" class="rounded-lg px-2 py-2 text-slate-300 hover:bg-slate-800">All Members</a>
+      </div>
+      <a href="../profiles/edjay-galaw-tiana/index.html" class="rounded-lg border border-slate-700 px-3 py-2 text-xs hover:border-cyan-400 sm:text-sm">Edjay's Homepage</a>
     </nav>
   </header>
   <main class="mx-auto grid max-w-5xl gap-6 px-5 py-8 sm:px-8">
@@ -26,7 +47,7 @@
     <section id="home" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
       <div class="grid items-center gap-8 md:grid-cols-[1fr_240px]">
         <div>
-          <p class="text-xs uppercase tracking-[.18em] text-cyan-400">Family Profile</p>
+          <p class="text-xs uppercase tracking-[.18em] text-cyan-400">Personal Website</p>
           <h1 id="profile-name" class="mt-2 font-serif text-4xl sm:text-5xl"></h1>
           <p id="profile-nickname" class="mt-3 text-slate-400"></p>
           <p id="profile-relationship" class="mt-2 text-sm text-cyan-200"></p>
@@ -40,7 +61,6 @@
     <section id="about" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">About</h2>
       <p id="profile-bio" class="mt-4 whitespace-pre-line leading-7"></p>
-      <p id="profile-experience" class="mt-4 whitespace-pre-line leading-7"></p>
       <dl id="profile-details" class="mt-6 grid gap-3 border-t border-slate-800 pt-5 sm:grid-cols-2"></dl>
     </section>
     <section id="family" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
@@ -48,7 +68,33 @@
       <p id="family-empty" class="mt-4 hidden text-slate-400">Family details have not been added yet.</p>
       <div id="family-groups" class="mt-4 grid gap-4 sm:grid-cols-2"></div>
     </section>
+    <section id="education" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <h2 class="font-serif text-2xl">Education</h2>
+      <p id="education-empty" class="mt-4 hidden text-slate-400">Education details have not been added yet.</p>
+      <dl id="education-details" class="mt-4 grid gap-3 sm:grid-cols-2"></dl>
+    </section>
+    <section id="experience" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <h2 class="font-serif text-2xl">Experience</h2>
+      <p id="profile-experience" class="mt-4 whitespace-pre-line leading-7"></p>
+      <p id="experience-empty" class="mt-4 hidden text-slate-400">Experience has not been added yet.</p>
+    </section>
+    <section id="skills" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <h2 class="font-serif text-2xl">Skills</h2>
+      <p id="profile-skills" class="mt-4 whitespace-pre-line leading-7"></p>
+      <p id="skills-empty" class="mt-4 hidden text-slate-400">Skills and interests have not been added yet.</p>
+    </section>
+    <section id="projects" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <h2 class="font-serif text-2xl">Projects</h2>
+      <p class="mt-4 text-slate-400">No projects have been added yet.</p>
+    </section>
+    <section id="accounts" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <h2 class="font-serif text-2xl">Accounts</h2>
+      <p class="mt-4 text-slate-400">No external accounts have been added yet.</p>
+    </section>
   </main>
+  <footer class="border-t border-slate-800 px-5 py-6 text-center text-sm text-slate-400">
+    © <span id="footer-profile-name">Family</span>. Built with curiosity.
+  </footer>
   <script>
     const config = window.SUPABASE_CONFIG;
     const slug = new URLSearchParams(window.location.search).get("slug");
@@ -61,15 +107,12 @@
     };
     const detailLabels = {
       birth_date: "Born",
-      birthplace: "Birthplace",
-      school: "School",
-      course: "Course",
-      certificate: "Certificate",
-      talents: "Talents"
+      birthplace: "Birthplace"
     };
 
     function showError(message) {
       status.textContent = message;
+      document.querySelector('meta[name="robots"]').content = "noindex, follow";
       status.classList.remove("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100");
       status.classList.add("border-red-500/40", "bg-red-500/10", "text-red-200");
       status.classList.remove("hidden");
@@ -90,14 +133,48 @@
     }
 
     function renderProfile(profile) {
-      document.title = `${profile.full_name} | Family Profile`;
+      const pageUrl = new URL(`profile.html?slug=${encodeURIComponent(profile.slug)}`, window.location.href).href;
+      const description = `Personal website of ${profile.full_name}. View their about, family, education, experience, skills, projects, and accounts.`;
+      const photoUrl = profile.photo_url
+        ? (/^https?:\/\//i.test(profile.photo_url)
+          ? profile.photo_url
+          : new URL(`../${profile.photo_url.replace(/^\/+/, "")}`, window.location.href).href)
+        : "";
+      document.title = `${profile.full_name} | Personal Website`;
+      document.querySelector('meta[name="robots"]').content = "index, follow, max-image-preview:large";
+      document.getElementById("profile-canonical").href = pageUrl;
+      document.querySelector('meta[name="description"]').content = description;
+      document.querySelector('meta[property="og:url"]').content = pageUrl;
+      document.querySelector('meta[property="og:title"]').content = document.title;
+      document.querySelector('meta[property="og:description"]').content = description;
+      document.querySelector('meta[property="og:image"]').content = photoUrl;
+      document.querySelector('meta[name="twitter:title"]').content = document.title;
+      document.querySelector('meta[name="twitter:description"]').content = description;
+      document.querySelector('meta[name="twitter:image"]').content = photoUrl;
+      document.getElementById("profile-home-link").href = pageUrl;
+      document.getElementById("footer-profile-name").textContent = profile.full_name;
+      document.getElementById("profile-structured-data").textContent = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": profile.full_name,
+        "alternateName": profile.nickname || undefined,
+        "url": pageUrl,
+        "description": description,
+        "image": photoUrl || undefined
+      });
       status.classList.remove("border-red-500/40", "bg-red-500/10", "text-red-200");
       status.classList.add("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100");
       document.getElementById("profile-name").textContent = profile.full_name;
       document.getElementById("profile-nickname").textContent = profile.nickname ? `Known as ${profile.nickname}` : "";
+      document.getElementById("profile-nickname").classList.toggle("hidden", !profile.nickname);
       document.getElementById("profile-relationship").textContent = profile.relationship || "";
       document.getElementById("profile-bio").textContent = profile.bio || "This family member has not added an about section yet.";
       document.getElementById("profile-experience").textContent = profile.experience || "";
+      document.getElementById("profile-experience").classList.toggle("hidden", !profile.experience);
+      document.getElementById("experience-empty").classList.toggle("hidden", Boolean(profile.experience));
+      document.getElementById("profile-skills").textContent = profile.talents || "";
+      document.getElementById("profile-skills").classList.toggle("hidden", !profile.talents);
+      document.getElementById("skills-empty").classList.toggle("hidden", Boolean(profile.talents));
       const initial = document.getElementById("profile-initial");
       initial.textContent = profile.full_name.trim().charAt(0).toUpperCase();
       initial.classList.remove("hidden");
@@ -114,11 +191,7 @@
         photo.classList.add("hidden");
         initial.classList.remove("hidden");
       };
-      if (profile.photo_url) {
-        photo.src = /^https?:\/\//i.test(profile.photo_url)
-          ? profile.photo_url
-          : new URL(`../${profile.photo_url.replace(/^\/+/, "")}`, window.location.href).href;
-      }
+      if (photoUrl) photo.src = photoUrl;
 
       const details = document.getElementById("profile-details");
       details.textContent = "";
@@ -126,7 +199,15 @@
       appendDetail(details, "Relationship", profile.relationship);
       appendDetail(details, "Nickname", profile.nickname);
       Object.entries(detailLabels).forEach(([key, label]) => appendDetail(details, label, profile[key]));
-      ["home", "about", "family"].forEach((id) => document.getElementById(id).classList.remove("hidden"));
+      const educationDetails = document.getElementById("education-details");
+      educationDetails.textContent = "";
+      appendDetail(educationDetails, "School", profile.school);
+      appendDetail(educationDetails, "Course", profile.course);
+      appendDetail(educationDetails, "Certificate", profile.certificate);
+      document.getElementById("education-empty").classList.toggle("hidden", Boolean(profile.school || profile.course || profile.certificate));
+      ["home", "about", "family", "education", "experience", "skills", "projects", "accounts"].forEach((id) => {
+        document.getElementById(id).classList.remove("hidden");
+      });
       status.classList.add("hidden");
     }
 
@@ -193,7 +274,9 @@
         if (!response.ok) throw new Error("Could not load this profile. Please try again later.");
         const profiles = await response.json();
         if (!profiles.length) {
-          ["home", "about", "family"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+          ["home", "about", "family", "education", "experience", "skills", "projects", "accounts"].forEach((id) => {
+            document.getElementById(id).classList.add("hidden");
+          });
           showError("This family profile could not be found.");
           return;
         }

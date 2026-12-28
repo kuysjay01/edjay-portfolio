@@ -45,9 +45,6 @@
       <a href="index.html#home" aria-label="Fanyawan &amp; Davi Fam home" class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-300/70 dark:border-slate-700">
         <img src="../../assets/fanyawan-davi-fam-logo.png" alt="Fanyawan &amp; Davi Fam logo" class="h-full w-full object-contain">
       </a>
-      <button id="sidebar-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 text-lg transition hover:border-cyan-500 hover:text-cyan-600 dark:border-slate-700 dark:hover:text-cyan-300" aria-controls="site-sidebar" aria-expanded="false" aria-label="Toggle leftbar">
-        <span aria-hidden="true">☰</span>
-      </button>
       <form id="family-search-form" role="search" class="relative w-32 sm:w-64">
         <label for="family-search" class="sr-only">Search for a person</label>
         <input id="family-search" type="search" autocomplete="off" placeholder="Search for a person" class="w-full rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm text-[#202122] outline-none transition placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
@@ -55,12 +52,12 @@
         <p id="family-search-empty" class="absolute left-0 right-0 top-full z-50 mt-2 hidden rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#64748b] shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-[#9aa8bd]" aria-live="polite">No matching names found.</p>
       </form>
       </div>
-      <div id="site-sidebar" class="fixed left-0 top-[73px] z-50 hidden md:block flex flex-col h-[calc(100vh-73px)] w-72 overflow-y-auto border-r border-slate-300/70 bg-slate-50 p-5 shadow-xl dark:border-slate-700 dark:bg-slate-950">
-        <a id="profile-own-nav-link" class="mb-1 hidden block rounded-xl px-3 py-2 text-sm font-medium text-cyan-600 dark:text-cyan-300" aria-current="page"></a>
-        <a id="profile-family-nav-link" class="mb-1 hidden block rounded-xl px-3 py-2 text-sm font-medium text-cyan-600 dark:text-cyan-300" href="../cherry-galaw-tiana/family.html">Family</a>
-        <a id="profile-siblings-nav-link" class="mb-1 hidden block rounded-xl px-3 py-2 text-sm font-medium text-cyan-600 dark:text-cyan-300" href="../cherry-galaw-tiana/siblings.html">Siblings</a>
-        <a id="profile-spouse-nav-link" class="mb-1 hidden block rounded-xl px-3 py-2 text-sm font-medium text-cyan-600 dark:text-cyan-300" href="../cherry-galaw-tiana/spouse.html">Spouse</a>
-        <a id="profile-children-nav-link" class="mb-1 hidden block rounded-xl px-3 py-2 text-sm font-medium text-cyan-600 dark:text-cyan-300" href="../cherry-galaw-tiana/children.html">Children</a>
+      <div class="flex flex-wrap items-center justify-center gap-1 text-xs sm:text-sm">
+        <a class="rounded-lg px-2 py-1 text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300 hidden" id="profile-own-nav-link" aria-current="page"></a>
+        <a class="rounded-lg px-2 py-1 text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300 hidden" id="profile-family-nav-link" href="../cherry-galaw-tiana/family.html">Family</a>
+        <a class="rounded-lg px-2 py-1 text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300 hidden" id="profile-siblings-nav-link" href="../cherry-galaw-tiana/siblings.html">Siblings</a>
+        <a class="rounded-lg px-2 py-1 text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300 hidden" id="profile-spouse-nav-link" href="../cherry-galaw-tiana/spouse.html">Spouse</a>
+        <a class="rounded-lg px-2 py-1 text-[#64748b] transition hover:bg-slate-200 hover:text-cyan-600 dark:text-[#9aa8bd] dark:hover:bg-slate-800 dark:hover:text-cyan-300 hidden" id="profile-children-nav-link" href="../cherry-galaw-tiana/children.html">Children</a>
       </div>
       <div class="ml-auto flex items-center gap-3">
       <label for="language-select" class="sr-only">Choose language</label>
@@ -76,7 +73,7 @@
       </div>
     </nav>
   </header>
-  <main id="main" class="md:ml-72 transition-[margin]">
+  <main id="main">
     <section aria-labelledby="profile-name" class="border-b border-slate-300 dark:border-slate-700">
       <div class="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
         <div class="mb-6 border-b border-slate-300 pb-3 dark:border-slate-700">
@@ -124,7 +121,7 @@
       </div>
     </section>
   </main>
-  <footer class="md:ml-72 transition-[margin] border-t border-slate-200/70 dark:border-slate-800/70">
+  <footer class="border-t border-slate-200/70 dark:border-slate-800/70">
     <div class="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-7 text-sm text-[#64748b] dark:text-[#9aa8bd] sm:flex-row sm:items-center sm:justify-between sm:px-8">
       <p>© <span id="year">2026</span> Edjay Galaw Tiana. Built with curiosity.</p>
     </div>
