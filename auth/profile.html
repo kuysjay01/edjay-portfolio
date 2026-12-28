@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <meta name="robots" content="index, follow">
   <meta name="description" content="Public family member website.">
   <link id="profile-canonical" rel="canonical" href="">
@@ -18,79 +19,104 @@
   <script id="profile-structured-data" type="application/ld+json">{}</script>
   <title>Family Member Website</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: "class" };
+    try {
+      if (localStorage.getItem("portfolio-theme") === "dark") {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    } catch {
+      document.documentElement.classList.remove("dark");
+    }
+  </script>
   <script src="../assets/supabase-config.js"></script>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100">
-  <header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-900/95 backdrop-blur-xl">
-    <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8" aria-label="Member website navigation">
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-slate-50/95 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/95">
+    <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8" aria-label="Main navigation">
       <div class="flex items-center gap-3">
         <a id="profile-home-link" href="#home" aria-label="Member homepage">
           <img src="../assets/fanyawan-davi-fam-logo.png" alt="Fanyawan &amp; Davi Fam logo" class="h-10 w-10 rounded-full object-contain">
         </a>
       </div>
+      <div class="ml-auto flex items-center gap-3">
+        <label for="language-select" class="sr-only">Choose language</label>
+        <select id="language-select" class="w-20 rounded-xl border border-slate-300 bg-white px-2 py-2.5 text-sm text-slate-900 outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:w-auto">
+          <option value="en">English</option>
+          <option value="tl">Tagalog</option>
+          <option value="ceb">Cebuano</option>
+          <option value="blaan">Bla'an</option>
+        </select>
+        <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-lg text-slate-700 transition hover:border-cyan-500 hover:text-cyan-600 dark:border-slate-700 dark:text-slate-300 dark:hover:text-cyan-300" aria-label="Switch to light theme" title="Switch theme">
+          <span id="theme-icon" aria-hidden="true">☼</span>
+        </button>
+      </div>
     </nav>
   </header>
   <main class="mx-auto grid max-w-5xl gap-6 px-5 py-8 sm:px-8">
-    <p id="profile-status" class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-sm text-cyan-100" role="status" aria-live="polite">Loading profile...</p>
-    <section id="home" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <p id="profile-status" class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-sm text-cyan-900 dark:text-cyan-100" role="status" aria-live="polite">Loading profile...</p>
+    <section id="home" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <div class="grid items-center gap-8 md:grid-cols-[1fr_240px]">
         <div>
-          <p class="text-xs uppercase tracking-[.18em] text-cyan-400">Personal Website</p>
+          <p class="text-xs uppercase tracking-[.18em] text-cyan-700 dark:text-cyan-400">Personal Website</p>
           <h1 id="profile-name" class="mt-2 font-serif text-4xl sm:text-5xl"></h1>
-          <p id="profile-nickname" class="mt-3 text-slate-400"></p>
-          <p id="profile-relationship" class="mt-2 text-sm text-cyan-200"></p>
+          <p id="profile-nickname" class="mt-3 text-slate-500 dark:text-slate-400"><span id="profile-nickname-label">Known as</span> <span id="profile-nickname-value"></span></p>
+          <p id="profile-relationship" class="mt-2 text-sm text-cyan-800 dark:text-cyan-200"></p>
         </div>
         <div class="mx-auto">
           <img id="profile-photo" class="hidden h-52 w-52 rounded-full border-4 border-cyan-500/30 object-cover" alt="">
-          <div id="profile-initial" class="flex h-52 w-52 items-center justify-center rounded-full border-4 border-cyan-500/30 bg-slate-950 font-serif text-6xl font-bold text-cyan-300"></div>
+          <div id="profile-initial" class="flex h-52 w-52 items-center justify-center rounded-full border-4 border-cyan-500/30 bg-white dark:bg-slate-950 font-serif text-6xl font-bold text-cyan-700 dark:text-cyan-300"></div>
         </div>
       </div>
     </section>
-    <section id="about" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <section id="about" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">About</h2>
       <p id="profile-bio" class="mt-4 whitespace-pre-line leading-7"></p>
-      <dl id="profile-details" class="mt-6 grid gap-3 border-t border-slate-800 pt-5 sm:grid-cols-2"></dl>
+      <dl id="profile-details" class="mt-6 grid gap-3 border-t border-slate-200 dark:border-slate-800 pt-5 sm:grid-cols-2"></dl>
     </section>
-    <section id="family" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <section id="family" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">Family</h2>
-      <p id="family-empty" class="mt-4 hidden text-slate-400">Family details have not been added yet.</p>
+      <p id="family-empty" class="mt-4 hidden text-slate-500 dark:text-slate-400">Family details have not been added yet.</p>
       <div id="family-groups" class="mt-4 grid gap-4 sm:grid-cols-2"></div>
     </section>
-    <section id="education" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <section id="education" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">Education</h2>
-      <p id="education-empty" class="mt-4 hidden text-slate-400">Education details have not been added yet.</p>
+      <p id="education-empty" class="mt-4 hidden text-slate-500 dark:text-slate-400">Education details have not been added yet.</p>
       <dl id="education-details" class="mt-4 grid gap-3 sm:grid-cols-2"></dl>
     </section>
-    <section id="experience" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <section id="experience" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">Experience</h2>
       <p id="profile-experience" class="mt-4 whitespace-pre-line leading-7"></p>
-      <p id="experience-empty" class="mt-4 hidden text-slate-400">Experience has not been added yet.</p>
+      <p id="experience-empty" class="mt-4 hidden text-slate-500 dark:text-slate-400">Experience has not been added yet.</p>
     </section>
-    <section id="skills" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <section id="skills" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">Skills</h2>
       <p id="profile-skills" class="mt-4 whitespace-pre-line leading-7"></p>
-      <p id="skills-empty" class="mt-4 hidden text-slate-400">Skills and interests have not been added yet.</p>
+      <p id="skills-empty" class="mt-4 hidden text-slate-500 dark:text-slate-400">Skills and interests have not been added yet.</p>
     </section>
-    <section id="projects" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <section id="projects" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">Projects</h2>
-      <p class="mt-4 text-slate-400">No projects have been added yet.</p>
+      <p class="mt-4 text-slate-500 dark:text-slate-400">No projects have been added yet.</p>
     </section>
-    <section id="accounts" class="hidden scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <section id="accounts" class="hidden scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-6">
       <h2 class="font-serif text-2xl">Accounts</h2>
-      <p class="mt-4 text-slate-400">No external accounts have been added yet.</p>
+      <p class="mt-4 text-slate-500 dark:text-slate-400">No external accounts have been added yet.</p>
     </section>
   </main>
-  <footer class="border-t border-slate-800 px-5 py-6 text-center text-sm text-slate-400">
+  <footer class="border-t border-slate-200 dark:border-slate-800 px-5 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
     <div class="mx-auto flex max-w-5xl flex-col items-center gap-4">
       <p>© <span id="footer-profile-name">Family</span>. Built with curiosity.</p>
       <div class="flex flex-wrap justify-center gap-4">
-        <a href="members.html" class="text-cyan-300 hover:underline">All Members</a>
-        <a href="../profiles/edjay-galaw-tiana/index.html" class="text-cyan-300 hover:underline">Edjay's Homepage</a>
+        <a href="members.html" class="text-cyan-700 dark:text-cyan-300 hover:underline">All Members</a>
+        <a href="../profiles/edjay-galaw-tiana/index.html" class="text-cyan-700 dark:text-cyan-300 hover:underline">Edjay's Homepage</a>
       </div>
       <p>Would you like to sign in to manage your profile?</p>
       <a href="member.html?v=family-profiles-1" class="rounded-lg bg-cyan-400 px-5 py-3 font-semibold text-slate-950 hover:bg-cyan-300">Account Login</a>
     </div>
   </footer>
+  <script src="../assets/site.js?v=member-profile-controls-1"></script>
   <script>
     const config = window.SUPABASE_CONFIG;
     const slug = new URLSearchParams(window.location.search).get("slug");
@@ -109,8 +135,8 @@
     function showError(message) {
       status.textContent = message;
       document.querySelector('meta[name="robots"]').content = "noindex, follow";
-      status.classList.remove("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100");
-      status.classList.add("border-red-500/40", "bg-red-500/10", "text-red-200");
+      status.classList.remove("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-900", "dark:text-cyan-100");
+      status.classList.add("border-red-500/40", "bg-red-500/10", "text-red-700", "dark:text-red-200");
       status.classList.remove("hidden");
     }
 
@@ -122,7 +148,7 @@
       term.className = "font-semibold";
       term.textContent = label;
       const description = document.createElement("dd");
-      description.className = "text-slate-300";
+      description.className = "text-slate-600 dark:text-slate-300";
       description.textContent = value;
       row.append(term, description);
       list.append(row);
@@ -158,10 +184,10 @@
         "description": description,
         "image": photoUrl || undefined
       });
-      status.classList.remove("border-red-500/40", "bg-red-500/10", "text-red-200");
-      status.classList.add("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100");
+      status.classList.remove("border-red-500/40", "bg-red-500/10", "text-red-700", "dark:text-red-200");
+      status.classList.add("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-900", "dark:text-cyan-100");
       document.getElementById("profile-name").textContent = profile.full_name;
-      document.getElementById("profile-nickname").textContent = profile.nickname ? `Known as ${profile.nickname}` : "";
+      document.getElementById("profile-nickname-value").textContent = profile.nickname || "";
       document.getElementById("profile-nickname").classList.toggle("hidden", !profile.nickname);
       document.getElementById("profile-relationship").textContent = profile.relationship || "";
       document.getElementById("profile-bio").textContent = profile.bio || "This family member has not added an about section yet.";
@@ -229,7 +255,7 @@
       }
       grouped.forEach((members, type) => {
         const section = document.createElement("section");
-        section.className = "rounded-xl border border-slate-700 p-4";
+        section.className = "rounded-xl border border-slate-300 dark:border-slate-700 p-4";
         const heading = document.createElement("h3");
         heading.className = "font-semibold";
         heading.textContent = relationLabels[type];
@@ -239,7 +265,7 @@
           const item = document.createElement("li");
           if (member.related_slug) {
             const link = document.createElement("a");
-            link.className = "text-cyan-300 hover:underline";
+            link.className = "text-cyan-700 dark:text-cyan-300 hover:underline";
             link.href = `profile.html?slug=${encodeURIComponent(member.related_slug)}`;
             link.textContent = member.related_name;
             item.append(link);

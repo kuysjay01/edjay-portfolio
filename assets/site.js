@@ -99,6 +99,18 @@ const translations = {
     Siblings: "Mga Kapatid",
     Sibling: "Kapatid",
     "Personal profile of Edjay Galaw Tiana": "Personal na profile ni Edjay Galaw Tiana",
+    "Personal Website": "Personal na Website",
+    "Known as": "Kilala bilang",
+    "All Members": "Lahat ng Miyembro",
+    "Edjay's Homepage": "Homepage ni Edjay",
+    "Would you like to sign in to manage your profile?": "Gusto mo bang mag-sign in upang pamahalaan ang iyong profile?",
+    "Account Login": "Pag-login sa Account",
+    "Education details have not been added yet.": "Hindi pa naidaragdag ang mga detalye tungkol sa edukasyon.",
+    "Experience has not been added yet.": "Hindi pa naidaragdag ang karanasan.",
+    "Skills and interests have not been added yet.": "Hindi pa naidaragdag ang mga kasanayan at interes.",
+    "No projects have been added yet.": "Wala pang naidaragdag na proyekto.",
+    "No external accounts have been added yet.": "Wala pang naidaragdag na external account.",
+    "This family member has not added an about section yet.": "Hindi pa naidaragdag ng miyembro ng pamilyang ito ang seksyong tungkol sa kanya.",
     "also known as": "kilala rin bilang",
     ", also known as": ", kilala rin bilang",
     " is a web and mobile developer currently pursuing a Bachelor of Science in Information Technology (BSIT) degree at South East Asian Institute of Technology, Inc. (SEAIT). He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat.": " ay web at mobile developer na kasalukuyang nag-aaral ng Bachelor of Science in Information Technology (BSIT) sa South East Asian Institute of Technology, Inc. (SEAIT). Ipinanganak siya noong Mayo 19, 1999 sa Barangay Eday, Columbio, Sultan Kudarat.",
@@ -212,6 +224,18 @@ const translations = {
     Siblings: "Mga Igsoon",
     Sibling: "Igsoon",
     "Personal profile of Edjay Galaw Tiana": "Personal nga profile ni Edjay Galaw Tiana",
+    "Personal Website": "Personal nga Website",
+    "Known as": "Gitawag nga",
+    "All Members": "Tanang Miyembro",
+    "Edjay's Homepage": "Homepage ni Edjay",
+    "Would you like to sign in to manage your profile?": "Gusto ka ba nga mo-sign in aron madumala ang imong profile?",
+    "Account Login": "Pag-login sa Account",
+    "Education details have not been added yet.": "Wala pa madugang ang mga detalye sa edukasyon.",
+    "Experience has not been added yet.": "Wala pa madugang ang kasinatian.",
+    "Skills and interests have not been added yet.": "Wala pa madugang ang mga kahanas ug interes.",
+    "No projects have been added yet.": "Wala pa madugang ang mga proyekto.",
+    "No external accounts have been added yet.": "Wala pa madugang ang mga external account.",
+    "This family member has not added an about section yet.": "Wala pa makadugang ang membro sa pamilya og seksyon bahin sa iyang kaugalingon.",
     "also known as": "gitawag usab nga",
     ", also known as": ", gitawag usab nga",
     " is a web and mobile developer currently pursuing a Bachelor of Science in Information Technology (BSIT) degree at South East Asian Institute of Technology, Inc. (SEAIT). He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat.": " usa ka web ug mobile developer nga nagtuon karon og Bachelor of Science in Information Technology (BSIT) sa South East Asian Institute of Technology, Inc. (SEAIT). Natawo siya niadtong Mayo 19, 1999 sa Barangay Eday, Columbio, Sultan Kudarat.",
@@ -342,15 +366,15 @@ if (sidebarToggle && sidebar) {
 
 if (themeToggle && themeIcon) {
   const setThemeControl = () => {
-    const light = !document.documentElement.classList.contains("dark");
+    const dark = document.documentElement.classList.contains("dark");
     const labels = {
       en: ["Switch to light theme", "Switch to dark theme"],
       tl: ["Lumipat sa maliwanag na tema", "Lumipat sa madilim na tema"],
       ceb: ["Balhin sa hayag nga tema", "Balhin sa ngitngit nga tema"],
       blaan: ["Switch to light theme", "Switch to dark theme"]
     };
-    themeToggle.setAttribute("aria-label", labels[currentLanguage][light ? 0 : 1]);
-    themeIcon.textContent = light ? "☾" : "☼";
+    themeToggle.setAttribute("aria-label", labels[currentLanguage][dark ? 0 : 1]);
+    themeIcon.textContent = dark ? "☼" : "☾";
   };
 
   refreshThemeControl = setThemeControl;
