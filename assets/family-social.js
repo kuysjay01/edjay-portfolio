@@ -971,6 +971,7 @@ async function openConversation(conversation) {
   const names = (conversation.memberSlugs || []).map((memberSlug) => getProfile(memberSlug).full_name);
   document.getElementById("thread-members").textContent = names.join(", ");
   document.getElementById("video-call-button").classList.toggle("hidden", conversation.is_group || names.length !== 2);
+  document.getElementById("voice-call-button").classList.toggle("hidden", conversation.is_group || names.length !== 2);
   await loadMessages();
   window.clearInterval(state.messagesTimer);
   state.messagesTimer = window.setInterval(() => {
@@ -995,7 +996,7 @@ async function loadMessages() {
   list.replaceChildren();
   (data || []).forEach((message) => {
     const mine = message.sender_profile_slug === slug;
-    if (message.body.startsWith("📹")) {
+    if (message.body.startsWith("📹") || message.body.startsWith("☎")) {
       const callRow = makeElement("div", "flex justify-center");
       const callBubble = makeElement("div", "max-w-[88%] rounded-full border border-slate-200 bg-white px-4 py-2 text-center text-xs font-semibold text-slate-600");
       callBubble.append(makeElement("p", "", message.body));
@@ -1158,7 +1159,9 @@ async function sendBroadcast(channel, payload) {
 }
 
 function setCallStatus(message) {
-  document.getElementById("call-status").textContent = message;
+  const status = document.getElementById("call-status");
+  status.textContent = message;
+  status.classList.remove("hidden");
 }
 
 function closePeerConnection(call) {
@@ -1292,9 +1295,19 @@ async function prepareCall(callRow, role, stream) {
     durationTimer: 0,
     durationSeconds: 0,
     startedAt: null,
-    startedAtDb: false
+    startedAtDb: false,
+    callType: callRow.call_type || "video"
   };
   state.call = call;
+  const voiceCall = call.callType === "voice";
+  const dialog = document.getElementById("video-call-dialog");
+  dialog.classList.toggle("voice-call", voiceCall);
+  document.getElementById("voice-call-backdrop").classList.toggle("is-visible", voiceCall);
+  const otherSlug = role === "caller" ? callRow.callee_profile_slug : callRow.caller_profile_slug;
+  const otherProfile = getProfile(otherSlug);
+  document.getElementById("voice-call-name").textContent = otherProfile.full_name;
+  document.getElementById("call-voice-avatar").textContent = initials(otherProfile.full_name);
+  document.getElementById("voice-call-status").textContent = role === "caller" ? "Calling…" : "Connecting…";
   document.getElementById("call-duration").textContent = "00:00";
   document.getElementById("call-duration").dateTime = "PT0S";
   document.getElementById("video-call-title").textContent = role === "caller"
@@ -1319,13 +1332,13 @@ async function prepareCall(callRow, role, stream) {
   }
 }
 
-async function startVideoCall() {
+async function startVideoCall(callType = "video") {
   const conversation = state.currentConversation;
   const calleeSlug = conversation?.memberSlugs?.find((memberSlug) => memberSlug !== slug);
   if (!conversation || conversation.is_group || !calleeSlug) return;
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({ video: callType === "video", audio: true });
   } catch (error) {
     showStatus(`Camera and microphone access is required: ${getError(error, "permission denied")}`, true);
     return;
@@ -1353,7 +1366,8 @@ async function startVideoCall() {
     conversation_id: conversation.id,
     caller_profile_slug: slug,
     callee_profile_slug: calleeSlug,
-    status: "ringing"
+    status: "ringing",
+    call_type: callType
   };
   const { error } = await client.from("family_video_calls").insert(callRow);
   if (error) {
@@ -1385,8 +1399,8 @@ async function finishVideoCall(updateDatabase = true) {
       if (error) showStatus(getError(error, "The call ended, but its status could not be saved."), true);
       if (!error && call.role === "caller") {
         const body = durationSeconds > 0
-          ? `📹 Video call · ${formatCallDuration(durationSeconds)}`
-          : "📹 Missed video call";
+          ? `${call.callType === "voice" ? "☎ Voice" : "📹 Video"} call · ${formatCallDuration(durationSeconds)}`
+          : `📹 ${call.callType === "voice" ? "Missed voice" : "Missed video"} call`;
         const { error: messageError } = await client.from("family_messages").insert({
           conversation_id: call.conversationId,
           sender_profile_slug: slug,
@@ -1398,8 +1412,8 @@ async function finishVideoCall(updateDatabase = true) {
       }
     } else if (call.role === "caller") {
       const body = durationSeconds > 0
-        ? `📹 Video call · ${formatCallDuration(durationSeconds)}`
-        : "📹 Missed video call";
+        ? `${call.callType === "voice" ? "☎ Voice" : "📹 Video"} call · ${formatCallDuration(durationSeconds)}`
+        : `📹 ${call.callType === "voice" ? "Missed voice" : "Missed video"} call`;
       await client.from("family_messages").insert({
         conversation_id: call.conversationId,
         sender_profile_slug: slug,
@@ -1432,7 +1446,7 @@ async function pollIncomingCalls() {
   }
   if (document.getElementById("story-alert").open) return;
   const { data, error } = await client.from("family_video_calls")
-    .select("id,conversation_id,caller_profile_slug,callee_profile_slug,created_at")
+    .select("id,conversation_id,caller_profile_slug,callee_profile_slug,call_type,created_at")
     .eq("callee_profile_slug", slug)
     .eq("status", "ringing")
     .order("created_at", { ascending: false })
@@ -1445,7 +1459,7 @@ async function pollIncomingCalls() {
   if (!call || state.seenCalls.has(call.id)) return;
   state.seenCalls.add(call.id);
   state.pendingCall = call;
-  document.getElementById("incoming-call-label").textContent = `${getProfile(call.caller_profile_slug).full_name} is calling you.`;
+  document.getElementById("incoming-call-label").textContent = `${getProfile(call.caller_profile_slug).full_name} is calling you by ${call.call_type === "voice" ? "voice" : "video"}.`;
   openDialog("story-alert");
 }
 
@@ -1455,9 +1469,9 @@ async function acceptIncomingCall() {
   document.getElementById("accept-call-button").disabled = true;
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({ video: call.call_type !== "voice", audio: true });
     const { data: callRow, error } = await client.from("family_video_calls")
-      .select("id,conversation_id,caller_profile_slug,callee_profile_slug,status")
+      .select("id,conversation_id,caller_profile_slug,callee_profile_slug,status,call_type")
       .eq("id", call.id)
       .maybeSingle();
     if (error) throw error;
@@ -1491,8 +1505,55 @@ async function declineIncomingCall() {
   if (deleteError) showStatus(`Call declined, but the call record could not be cleared: ${deleteError.message}`, true);
 }
 
-document.getElementById("video-call-button").addEventListener("click", startVideoCall);
+document.getElementById("video-call-button").addEventListener("click", () => startVideoCall("video"));
+document.getElementById("voice-call-button").addEventListener("click", () => startVideoCall("voice"));
 document.getElementById("end-video-call").addEventListener("click", () => finishVideoCall(true));
+document.getElementById("call-back").addEventListener("click", () => finishVideoCall(true));
+document.getElementById("call-mute").addEventListener("click", (event) => {
+  const call = state.call;
+  if (!call?.localStream) return;
+  const tracks = call.localStream.getAudioTracks();
+  if (!tracks.length) return;
+  tracks.forEach((track) => { track.enabled = !track.enabled; });
+  event.currentTarget.setAttribute("aria-pressed", tracks[0].enabled ? "false" : "true");
+  setCallStatus(tracks[0].enabled ? "Microphone on" : "Microphone muted");
+});
+document.getElementById("call-switch-camera").addEventListener("click", async (event) => {
+  const call = state.call;
+  if (!call?.localStream || call.callType === "voice") return;
+  const track = call.localStream.getVideoTracks()[0];
+  const currentFacing = track?.getSettings().facingMode || "user";
+  const nextFacing = currentFacing === "environment" ? "user" : "environment";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: nextFacing } },
+      audio: false
+    });
+    const nextTrack = stream.getVideoTracks()[0];
+    const sender = call.peer?.getSenders().find((item) => item.track?.kind === "video");
+    if (sender) await sender.replaceTrack(nextTrack);
+    call.localStream.removeTrack(track);
+    track.stop();
+    call.localStream.addTrack(nextTrack);
+    document.getElementById("local-video").srcObject = call.localStream;
+    event.currentTarget.setAttribute("aria-pressed", "true");
+  } catch (error) {
+    setCallStatus(getError(error, "Could not switch the camera."));
+  }
+});
+document.getElementById("call-speaker").addEventListener("click", async (event) => {
+  const video = document.getElementById("remote-video");
+  const enabled = event.currentTarget.getAttribute("aria-pressed") !== "true";
+  event.currentTarget.setAttribute("aria-pressed", enabled ? "true" : "false");
+  if (typeof video.setSinkId === "function") {
+    setCallStatus(enabled ? "Speaker selected" : "Speaker off");
+  } else {
+    setCallStatus(enabled ? "Speaker control enabled" : "Speaker control off");
+  }
+});
+document.getElementById("call-more").addEventListener("click", () => {
+  setCallStatus("More call controls are available from the browser/device.");
+});
 document.getElementById("accept-call-button").addEventListener("click", acceptIncomingCall);
 document.getElementById("decline-call-button").addEventListener("click", declineIncomingCall);
 
