@@ -112,7 +112,13 @@ function familyAssetUrl(assetUrl) {
   const repoPath = cleanPath.startsWith("auth/")
     ? cleanPath.slice("auth/".length)
     : cleanPath;
-  return new URL(repoPath, new URL("../", window.location.href)).href;
+  const currentPath = window.location.pathname.replaceAll("\\", "/");
+  const authIndex = currentPath.lastIndexOf("/auth/");
+  const basePath = authIndex >= 0 ? currentPath.slice(0, authIndex + 1) : "/";
+  const baseUrl = window.location.protocol === "file:"
+    ? `file://${basePath}`
+    : `${window.location.origin}${basePath}`;
+  return new URL(repoPath, baseUrl).href;
 }
 
 function getError(error, fallback) {
