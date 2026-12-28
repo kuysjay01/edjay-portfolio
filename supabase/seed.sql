@@ -11,14 +11,14 @@ insert into public.family_profiles (
    'South East Asian Institute of Technology, Inc. (SEAIT)',
    'Bachelor of Science in Information Technology (BSIT)',
    'NC II in Cookery', 'Singing and coding',
-   'Web and mobile development using PHP, MySQL, JavaScript, Flutter, and Dart.',
-   'Edjay Galaw Tiana is a web and mobile developer studying BSIT at SEAIT.',
+   'Edjay''s talents include singing and coding. He has experience in web and mobile development using PHP, MySQL, JavaScript, Flutter, and Dart. He is also interested in hardware and networking.',
+   'Edjay Galaw Tiana, also known as EL2x, is a web and mobile developer currently pursuing a Bachelor of Science in Information Technology (BSIT) degree at South East Asian Institute of Technology, Inc. (SEAIT). He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat.',
    'assets/profile-photo.jpg', 'member'),
   ('cherry', 'Cherry Galaw Tiana', 'Chen2x', 'Married', '1993-09-30',
    'Eday, Columbio, Sultan Kudarat',
    'Columbio National High School', null, null, 'Singing',
-   'Currently works in Reyad; this is her second time working abroad.',
-   'Cherry Galaw Tiana studied through Grade 7 at Columbio National High School.',
+   null,
+   'Cherry Galaw Tiana was born on September 30, 1993. She attended Eday Elementary School and later studied through Grade 7 at Columbio National High School. Her talent is singing. She currently works in Reyad; this is her second time working abroad.',
    'profiles/cherry-galaw-tiana/cherry-galaw-tiana.jpg', 'member')
 on conflict (slug) do update set
   full_name = excluded.full_name,
