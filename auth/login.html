@@ -13,12 +13,12 @@
     <form id="login-form" class="mt-6 grid gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6">
       <div class="relative">
         <input id="username" name="username" autocomplete="username" required placeholder=" " class="peer w-full rounded-lg border border-slate-700 bg-slate-950 px-3 pb-2 pt-5 outline-none focus:border-cyan-400">
-        <label for="username" class="pointer-events-none absolute left-3 top-2 bg-slate-950 px-1 text-xs text-slate-400 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-xs peer-focus:text-cyan-300">Parent Username</label>
+        <label for="username" class="pointer-events-none absolute left-3 top-0 -translate-y-full text-xs text-slate-400 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-focus:top-0 peer-focus:-translate-y-full peer-focus:text-xs peer-focus:text-cyan-300">Parent Username</label>
       </div>
       <label>Your name<select id="child-name" name="child_name" required disabled class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"><option value="">Enter parent username first</option></select></label>
       <div class="relative">
         <input id="password" name="password" type="password" autocomplete="current-password" required placeholder=" " class="peer w-full rounded-lg border border-slate-700 bg-slate-950 px-3 pb-2 pt-5 outline-none focus:border-cyan-400">
-        <label for="password" class="pointer-events-none absolute left-3 top-2 bg-slate-950 px-1 text-xs text-slate-400 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-xs peer-focus:text-cyan-300">Password</label>
+        <label for="password" class="pointer-events-none absolute left-3 top-0 -translate-y-full text-xs text-slate-400 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-focus:top-0 peer-focus:-translate-y-full peer-focus:text-xs peer-focus:text-cyan-300">Password</label>
       </div>
       <p id="login-error" class="hidden rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200"></p>
       <button type="submit" class="rounded-xl bg-cyan-500 px-4 py-3 font-bold text-slate-950">Login</button>
