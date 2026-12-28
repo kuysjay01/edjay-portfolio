@@ -120,15 +120,46 @@ create table if not exists public.family_messages (
 
 create table if not exists public.family_video_calls (
   id uuid primary key default gen_random_uuid(),
-  conversation_id uuid not null unique references public.family_conversations(id) on delete cascade,
+  conversation_id uuid not null references public.family_conversations(id) on delete cascade,
   caller_profile_slug text not null references public.family_profiles(slug) on delete cascade,
   callee_profile_slug text not null references public.family_profiles(slug) on delete cascade,
   status text not null default 'ringing'
     check (status in ('ringing', 'accepted', 'active', 'ended')),
   created_at timestamptz not null default now(),
+  started_at timestamptz,
   ended_at timestamptz,
+  duration_seconds integer not null default 0 check (duration_seconds >= 0),
   constraint family_video_calls_distinct_members check (caller_profile_slug <> callee_profile_slug)
 );
+
+alter table public.family_video_calls
+  add column if not exists started_at timestamptz,
+  add column if not exists duration_seconds integer not null default 0;
+
+do $$
+begin
+  if exists (
+    select 1
+    from pg_constraint
+    where conname = 'family_video_calls_conversation_id_key'
+      and conrelid = 'public.family_video_calls'::regclass
+  ) then
+    alter table public.family_video_calls
+      drop constraint family_video_calls_conversation_id_key;
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'family_video_calls_duration_seconds_check'
+      and conrelid = 'public.family_video_calls'::regclass
+  ) then
+    alter table public.family_video_calls
+      add constraint family_video_calls_duration_seconds_check
+      check (duration_seconds >= 0);
+  end if;
+end;
+$$;
 
 create table if not exists public.family_live_sessions (
   id uuid primary key default gen_random_uuid(),
@@ -256,7 +287,7 @@ grant select, insert, update, delete on table public.family_messages to authenti
 grant select, insert, update, delete on table public.family_video_calls to authenticated;
 grant select, insert, update, delete on table public.family_live_sessions to authenticated;
 revoke update on table public.family_video_calls from authenticated;
-grant update (status, ended_at) on table public.family_video_calls to authenticated;
+grant update (status, started_at, ended_at, duration_seconds) on table public.family_video_calls to authenticated;
 
 drop policy if exists "Family members read family posts" on public.family_posts;
 create policy "Family members read family posts"

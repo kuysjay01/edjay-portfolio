@@ -101,6 +101,37 @@ function formatRelativeTime(value) {
   return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(amount, unit);
 }
 
+function formatCallDuration(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours
+    ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
+function updateCallDuration(call) {
+  if (!call.startedAt) return;
+  call.durationSeconds = Math.max(0, Math.floor((Date.now() - call.startedAt.getTime()) / 1000));
+  const duration = document.getElementById("call-duration");
+  duration.textContent = formatCallDuration(call.durationSeconds);
+  duration.dateTime = `PT${call.durationSeconds}S`;
+}
+
+function startCallDuration(call) {
+  call.startedAt = call.startedAt || new Date();
+  window.clearInterval(call.durationTimer);
+  updateCallDuration(call);
+  call.durationTimer = window.setInterval(() => updateCallDuration(call), 1000);
+}
+
+function stopCallDuration(call) {
+  window.clearInterval(call.durationTimer);
+  call.durationTimer = 0;
+  updateCallDuration(call);
+}
+
 function getProfile(profileSlug) {
   return state.profileBySlug.get(profileSlug) || { slug: profileSlug, full_name: profileSlug.replaceAll("-", " ") };
 }
@@ -964,6 +995,15 @@ async function loadMessages() {
   list.replaceChildren();
   (data || []).forEach((message) => {
     const mine = message.sender_profile_slug === slug;
+    if (message.body.startsWith("📹")) {
+      const callRow = makeElement("div", "flex justify-center");
+      const callBubble = makeElement("div", "max-w-[88%] rounded-full border border-slate-200 bg-white px-4 py-2 text-center text-xs font-semibold text-slate-600");
+      callBubble.append(makeElement("p", "", message.body));
+      callBubble.append(makeElement("p", "mt-1 text-[10px] text-slate-400", formatTime(message.created_at)));
+      callRow.append(callBubble);
+      list.append(callRow);
+      return;
+    }
     const row = makeElement("div", `flex ${mine ? "justify-end" : "justify-start"}`);
     const bubble = makeElement("article", `max-w-[88%] rounded-2xl px-3 py-2 ${mine ? "bg-cyan-800 text-white" : "bg-slate-100 text-slate-900"}`);
     if (!mine) bubble.append(makeElement("p", "mb-1 text-xs font-bold text-cyan-900", getProfile(message.sender_profile_slug).full_name));
@@ -1222,6 +1262,11 @@ async function monitorCall(call) {
         const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
         await sendCallSignal("offer", { description: peer.localDescription });
+        if (!call.startedAt) startCallDuration(call);
+        if (!call.startedAtDb) {
+          call.startedAtDb = true;
+          await client.from("family_video_calls").update({ started_at: new Date().toISOString() }).eq("id", call.id);
+        }
         setCallStatus("Calling your family member…");
       } catch (error) {
         setCallStatus(getError(error, "Could not start the video call."));
@@ -1243,9 +1288,15 @@ async function prepareCall(callRow, role, stream) {
     pendingIce: [],
     offerCreated: false,
     channel: null,
-    monitor: 0
+    monitor: 0,
+    durationTimer: 0,
+    durationSeconds: 0,
+    startedAt: null,
+    startedAtDb: false
   };
   state.call = call;
+  document.getElementById("call-duration").textContent = "00:00";
+  document.getElementById("call-duration").dateTime = "PT0S";
   document.getElementById("video-call-title").textContent = role === "caller"
     ? `Calling ${getProfile(callRow.callee_profile_slug).full_name}`
     : `Video call with ${getProfile(callRow.caller_profile_slug).full_name}`;
@@ -1256,8 +1307,10 @@ async function prepareCall(callRow, role, stream) {
   try {
     await attachCallChannel(call);
     if (role === "callee") {
-      const { error } = await client.from("family_video_calls").update({ status: "accepted" }).eq("id", call.id);
+      const startedAt = new Date().toISOString();
+      const { error } = await client.from("family_video_calls").update({ status: "accepted", started_at: startedAt }).eq("id", call.id);
       if (error) throw error;
+      startCallDuration(call);
     }
     monitorCall(call);
   } catch (error) {
@@ -1281,23 +1334,19 @@ async function startVideoCall() {
     .from("family_video_calls")
     .select("id,status,created_at")
     .eq("conversation_id", conversation.id)
+    .in("status", ["ringing", "accepted", "active"])
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
   if (oldCallError) {
     stream.getTracks().forEach((track) => track.stop());
     showStatus(getError(oldCallError, "Could not check the call status."), true);
     return;
   }
-  if (oldCall && oldCall.status !== "ended") {
-    if (Date.now() - new Date(oldCall.created_at).getTime() > 120000) {
-      await client.from("family_video_calls").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", oldCall.id);
-      await client.from("family_video_calls").delete().eq("id", oldCall.id);
-    } else {
-      stream.getTracks().forEach((track) => track.stop());
-      showStatus("A call is already ringing or active in this conversation.", true);
-      return;
-    }
-  } else if (oldCall) {
-    await client.from("family_video_calls").delete().eq("id", oldCall.id);
+  if (oldCall) {
+    stream.getTracks().forEach((track) => track.stop());
+    showStatus("A call is already ringing or active in this conversation.", true);
+    return;
   }
   const callRow = {
     id: crypto.randomUUID(),
@@ -1318,6 +1367,8 @@ async function startVideoCall() {
 async function finishVideoCall(updateDatabase = true) {
   const call = state.call;
   if (!call) return;
+  stopCallDuration(call);
+  const durationSeconds = call.durationSeconds || 0;
   state.call = null;
   window.clearInterval(call.monitor);
   try {
@@ -1327,13 +1378,36 @@ async function finishVideoCall(updateDatabase = true) {
       } catch (error) {
         setCallStatus(getError(error, "The call ended, but the hang-up signal failed."));
       }
+      const endedAt = new Date().toISOString();
       const { error } = await client.from("family_video_calls")
-        .update({ status: "ended", ended_at: new Date().toISOString() })
+        .update({ status: "ended", ended_at: endedAt, duration_seconds: durationSeconds })
         .eq("id", call.id);
       if (error) showStatus(getError(error, "The call ended, but its status could not be saved."), true);
+      if (!error && call.role === "caller") {
+        const body = durationSeconds > 0
+          ? `📹 Video call · ${formatCallDuration(durationSeconds)}`
+          : "📹 Missed video call";
+        const { error: messageError } = await client.from("family_messages").insert({
+          conversation_id: call.conversationId,
+          sender_profile_slug: slug,
+          body
+        });
+        if (messageError) showStatus(getError(messageError, "The call ended, but it could not be added to the conversation."), true);
+        await loadMessages();
+        await loadConversations();
+      }
+    } else if (call.role === "caller") {
+      const body = durationSeconds > 0
+        ? `📹 Video call · ${formatCallDuration(durationSeconds)}`
+        : "📹 Missed video call";
+      await client.from("family_messages").insert({
+        conversation_id: call.conversationId,
+        sender_profile_slug: slug,
+        body
+      });
+      await loadMessages();
+      await loadConversations();
     }
-    const { error: deleteError } = await client.from("family_video_calls").delete().eq("id", call.id);
-    if (deleteError && updateDatabase) showStatus(`Call ended, but its record could not be cleared: ${deleteError.message}`, true);
   } finally {
     closePeerConnection(call);
     if (call.channel) await client.removeChannel(call.channel);
