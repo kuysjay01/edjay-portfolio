@@ -1041,7 +1041,7 @@ async function loadConversations() {
       .select("conversation_id,body,created_at,sender_profile_slug")
       .in("conversation_id", ids)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(1000);
     if (messagesError) throw messagesError;
     const lastMessageByConversation = new Map();
     (recentMessages || []).forEach((message) => {
