@@ -134,7 +134,15 @@
   </main>
   <script src="../assets/family-session.js"></script>
   <script>
-    const superAdminAccount = [{ name: "Super Admin", slug: "super-admin" }];
+    const superAdminAccount = [
+      { name: "Super Admin", slug: "super-admin" },
+      {
+        name: "Super Admin (Crushkita564)",
+        slug: "super-admin-crushkita564",
+        email: "crushkita564@gmail.com"
+      }
+    ];
+    const superAdminSlugs = new Set(superAdminAccount.map(({ slug }) => slug));
     const accountMap = {
       "admin": superAdminAccount,
       "atam david": [{ name: "Klare", slug: "klare" }],
@@ -161,7 +169,7 @@
     const childSelect = document.getElementById("child-name");
     const accountSession = window.FamilyAccountSession;
     if (accountSession.hasSession()) {
-      const dashboard = accountSession.getProfileSlug() === "super-admin"
+      const dashboard = superAdminSlugs.has(accountSession.getProfileSlug())
         ? "super-admin.html"
         : "member.html?v=family-profiles-1";
       window.location.replace(dashboard);
@@ -205,9 +213,9 @@
         return;
       }
       const { name: childName, slug: profileSlug } = child;
-      const email = profileSlug === "super-admin"
+      const email = child.email || (profileSlug === "super-admin"
         ? "admin@fanyawan-davi-fam.local"
-        : `${profileSlug}.fanyawan-davi-fam@gmail.com`;
+        : `${profileSlug}.fanyawan-davi-fam@gmail.com`);
       try {
         const response = await fetch(`${window.SUPABASE_CONFIG.url}/auth/v1/token?grant_type=password`, {
           method: "POST",

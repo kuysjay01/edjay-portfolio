@@ -26,7 +26,7 @@ where p.auth_user_id is null
   end;
 ```
 
-The shared family login accepts `admin` or `super admin` as the Super Admin username; select **Super Admin** and use the password for the Supabase Auth user `admin@fanyawan-davi-fam.local`.
+The shared family login accepts `admin` or `super admin` as the Super Admin username. Each Super Admin login must have its own `family_profiles` row with `role = 'super_admin'`, a unique slug, and its Auth user linked in `auth_user_id`. Add that login to `superAdminAccount` in `auth/login.html`; its email is used for Supabase Auth sign-in.
 
 The Super Admin dashboard can edit member profile details, disable and recover member accounts, and review sign-in and profile/family changes. Disabling is reversible and keeps the Auth user and profile record; the family website denies disabled accounts access and hides their profile publicly. Permanent Auth-user deletion and login-email/password changes are not available from the static website because it must never contain a Supabase service-role key. Manage those credentials only in the Supabase Dashboard.
 
