@@ -111,12 +111,41 @@ create table if not exists public.family_messages (
   conversation_id uuid not null references public.family_conversations(id) on delete cascade,
   sender_profile_slug text not null references public.family_profiles(slug) on delete cascade,
   body text not null,
+  media_path text,
+  media_type text check (media_type in ('image', 'video', 'audio', 'file', 'location')),
   created_at timestamptz not null default now(),
   edited_at timestamptz,
   constraint family_messages_body_check check (
     char_length(btrim(body)) between 1 and 2000
+    or media_path is not null
   )
 );
+
+alter table public.family_messages
+  add column if not exists media_path text,
+  add column if not exists media_type text;
+
+do $$
+begin
+  alter table public.family_messages drop constraint if exists family_messages_body_check;
+  alter table public.family_messages
+    add constraint family_messages_body_check
+    check (
+      (char_length(btrim(body)) between 1 and 2000)
+      or media_path is not null
+    );
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'family_messages_media_type_check'
+      and conrelid = 'public.family_messages'::regclass
+  ) then
+    alter table public.family_messages
+      add constraint family_messages_media_type_check
+      check (media_type in ('image', 'video', 'audio', 'file', 'location'));
+  end if;
+end;
+$$;
 
 create table if not exists public.family_video_calls (
   id uuid primary key default gen_random_uuid(),
@@ -557,7 +586,24 @@ values (
   'family-social-media',
   false,
   15728640,
-  array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']
+  array[
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'video/mp4',
+    'video/webm',
+    'audio/webm',
+    'audio/ogg',
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/zip',
+    'text/plain'
+  ]
 )
 on conflict (id) do update
 set

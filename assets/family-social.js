@@ -39,7 +39,9 @@ const state = {
   pendingCall: null,
   call: null,
   live: null,
-  storyBySlug: new Map()
+  storyBySlug: new Map(),
+  mediaRecorder: null,
+  recordedChunks: []
 };
 
 function showStatus(message, isError = false) {
@@ -984,12 +986,40 @@ async function openConversation(conversation) {
   }, 4000);
 }
 
+async function renderMessageMedia(message) {
+  const url = await signMedia(message.media_path);
+  if (message.media_type === "image") {
+    const image = makeElement("img", "mb-2 max-h-72 w-full rounded-xl object-cover");
+    image.src = url;
+    image.alt = "Shared photo";
+    return image;
+  }
+  if (message.media_type === "video") {
+    const video = makeElement("video", "mb-2 max-h-72 w-full rounded-xl");
+    video.src = url;
+    video.controls = true;
+    video.playsInline = true;
+    return video;
+  }
+  if (message.media_type === "audio") {
+    const audio = makeElement("audio", "mb-2 w-56 max-w-full");
+    audio.src = url;
+    audio.controls = true;
+    return audio;
+  }
+  const link = makeElement("a", "mb-2 block break-all rounded-lg bg-black/10 px-3 py-2 underline", "Open shared file");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
+
 async function loadMessages() {
   const conversation = state.currentConversation;
   if (!conversation) return;
   const { data, error } = await client
     .from("family_messages")
-    .select("id,conversation_id,sender_profile_slug,body,created_at,edited_at")
+    .select("id,conversation_id,sender_profile_slug,body,media_path,media_type,created_at,edited_at")
     .eq("conversation_id", conversation.id)
     .order("created_at", { ascending: true })
     .limit(100);
@@ -1011,6 +1041,9 @@ async function loadMessages() {
     const row = makeElement("div", `flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`);
     if (!mine) row.append(makeAvatar(getProfile(message.sender_profile_slug), "h-7 w-7"));
     const bubble = makeElement("article", `max-w-[78%] whitespace-pre-wrap break-words px-3 py-2 text-[15px] leading-5 ${mine ? "rounded-[18px] rounded-br-md bg-[#0084ff] text-white" : "rounded-[18px] rounded-bl-md bg-[#e4e6eb] text-slate-900"}`);
+    if (message.media_path) {
+      renderMessageMedia(message).then((media) => bubble.append(media)).catch(() => bubble.append(makeElement("p", "", "Attachment unavailable")));
+    }
     bubble.append(makeElement("p", "", message.body));
     bubble.append(makeElement("p", `mt-1 text-[9px] ${mine ? "text-blue-100" : "text-slate-500"}`, `${formatTime(message.created_at)}${message.edited_at ? " · edited" : ""}`));
     if (mine) {
@@ -1090,6 +1123,143 @@ document.getElementById("message-form").addEventListener("submit", async (event)
     showStatus(getError(error, "Could not send the message."), true);
   } finally {
     setBusy(button, false, "");
+  }
+});
+
+async function sendMessageAttachment(file, mediaType, caption = "") {
+  const conversation = state.currentConversation;
+  if (!conversation || !file) return;
+  if (file.size > 15 * 1024 * 1024) {
+    showStatus("Attachments must be 15 MB or smaller.", true);
+    return;
+  }
+  const extension = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "bin";
+  const path = `${slug}/messages/${crypto.randomUUID()}.${extension}`;
+  showStatus("Uploading attachment...");
+  const { error: uploadError } = await client.storage.from(mediaBucket).upload(path, file, {
+    contentType: file.type || "application/octet-stream",
+    cacheControl: "60",
+    upsert: false
+  });
+  if (uploadError) {
+    showStatus(getError(uploadError, "Could not upload the attachment."), true);
+    return;
+  }
+  const body = caption.trim() || ({
+    image: "Photo",
+    video: "Video",
+    audio: "Voice message",
+    file: file.name
+  }[mediaType] || "Attachment");
+  const { error } = await client.from("family_messages").insert({
+    conversation_id: conversation.id,
+    sender_profile_slug: slug,
+    body,
+    media_path: path,
+    media_type: mediaType
+  });
+  if (error) {
+    await removeMedia(path);
+    showStatus(getError(error, "Could not send the attachment."), true);
+    return;
+  }
+  hideStatus();
+  await loadMessages();
+  await loadConversations();
+}
+
+document.getElementById("message-plus").addEventListener("click", () => openDialog("composer-actions-dialog"));
+document.getElementById("action-gallery").addEventListener("click", () => {
+  closeDialog("composer-actions-dialog");
+  document.getElementById("message-gallery-input").click();
+});
+document.getElementById("action-camera").addEventListener("click", () => {
+  closeDialog("composer-actions-dialog");
+  document.getElementById("message-camera-input").click();
+});
+document.getElementById("action-file").addEventListener("click", () => {
+  closeDialog("composer-actions-dialog");
+  document.getElementById("message-file-input").click();
+});
+document.getElementById("action-location").addEventListener("click", async () => {
+  closeDialog("composer-actions-dialog");
+  if (!navigator.geolocation) {
+    showStatus("Location sharing is not supported by this browser.", true);
+    return;
+  }
+  showStatus("Getting your location...");
+  navigator.geolocation.getCurrentPosition(async (position) => {
+    const { latitude, longitude } = position.coords;
+    const mapsUrl = `https://www.google.com/maps?q=${latitude},${longitude}`;
+    const body = `📍 Location: ${mapsUrl}`;
+    const conversation = state.currentConversation;
+    if (!conversation) return;
+    const { error } = await client.from("family_messages").insert({
+      conversation_id: conversation.id,
+      sender_profile_slug: slug,
+      body,
+      media_type: "location"
+    });
+    if (error) showStatus(getError(error, "Could not share your location."), true);
+    else {
+      hideStatus();
+      await loadMessages();
+      await loadConversations();
+    }
+  }, (error) => {
+    showStatus(`Could not get location: ${error.message}`, true);
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+});
+
+document.getElementById("message-gallery-input").addEventListener("change", (event) => {
+  const file = event.currentTarget.files[0];
+  if (!file) return;
+  const mediaType = file.type.startsWith("video/") ? "video" : "image";
+  sendMessageAttachment(file, mediaType).finally(() => { event.currentTarget.value = ""; });
+});
+document.getElementById("message-camera-input").addEventListener("change", (event) => {
+  const file = event.currentTarget.files[0];
+  if (!file) return;
+  sendMessageAttachment(file, "image").finally(() => { event.currentTarget.value = ""; });
+});
+document.getElementById("message-file-input").addEventListener("change", (event) => {
+  const file = event.currentTarget.files[0];
+  if (!file) return;
+  sendMessageAttachment(file, "file").finally(() => { event.currentTarget.value = ""; });
+});
+document.getElementById("message-camera").addEventListener("click", () => document.getElementById("message-camera-input").click());
+
+document.getElementById("message-mic").addEventListener("click", async (event) => {
+  if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
+    state.mediaRecorder.stop();
+    event.currentTarget.textContent = "●";
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    showStatus("Voice recording is not supported by this browser.", true);
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.recordedChunks = [];
+    const recorder = new MediaRecorder(stream);
+    state.mediaRecorder = recorder;
+    recorder.ondataavailable = (dataEvent) => {
+      if (dataEvent.data.size) state.recordedChunks.push(dataEvent.data);
+    };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((track) => track.stop());
+      const mimeType = recorder.mimeType || "audio/webm";
+      const blob = new Blob(state.recordedChunks, { type: mimeType });
+      const extension = mimeType.includes("ogg") ? "ogg" : "webm";
+      await sendMessageAttachment(new File([blob], `voice-message.${extension}`, { type: mimeType }), "audio");
+      state.mediaRecorder = null;
+    };
+    recorder.start();
+    event.currentTarget.textContent = "■";
+    showStatus("Recording voice message… tap the mic again to send.");
+  } catch (error) {
+    showStatus(getError(error, "Could not start voice recording."), true);
   }
 });
 
