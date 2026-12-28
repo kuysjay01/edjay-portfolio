@@ -1184,12 +1184,28 @@ async function openConversation(conversation) {
   document.getElementById("thread-empty").classList.add("hidden");
   document.getElementById("thread-panel").classList.remove("hidden");
   document.getElementById("thread-panel").classList.add("flex");
-  document.getElementById("thread-title").textContent = conversationName(conversation);
   const names = (conversation.memberSlugs || []).map((memberSlug) => getProfile(memberSlug).full_name);
-  document.getElementById("thread-members").textContent = names.join(", ");
   const otherSlug = (conversation.memberSlugs || []).find((memberSlug) => memberSlug !== slug);
   const otherProfile = conversation.is_group ? null : getProfile(otherSlug);
-  document.getElementById("thread-avatar").textContent = conversation.is_group ? initials(conversation.title) : initials(otherProfile.full_name);
+  document.getElementById("thread-title").textContent = conversation.is_group ? conversationName(conversation) : (otherProfile?.full_name || conversationName(conversation));
+  document.getElementById("thread-members").textContent = conversation.is_group
+    ? names.join(", ")
+    : (state.onlineSlugs.has(otherSlug) ? "Active now" : "Offline");
+  const threadAvatar = document.getElementById("thread-avatar");
+  threadAvatar.replaceChildren();
+  threadAvatar.className = "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cyan-700 text-sm font-bold text-white";
+  if (!conversation.is_group && otherProfile?.photo_url) {
+    const photo = makeElement("img", "h-11 w-11 rounded-full object-cover");
+    photo.src = familyAssetUrl(otherProfile.photo_url);
+    photo.alt = otherProfile.full_name;
+    photo.onerror = () => {
+      photo.remove();
+      threadAvatar.textContent = initials(otherProfile.full_name);
+    };
+    threadAvatar.append(photo);
+  } else {
+    threadAvatar.textContent = conversation.is_group ? initials(conversation.title) : initials(otherProfile?.full_name);
+  }
   document.getElementById("video-call-button").classList.toggle("hidden", conversation.is_group || names.length !== 2);
   document.getElementById("voice-call-button").classList.toggle("hidden", conversation.is_group || names.length !== 2);
   await loadMessages();
