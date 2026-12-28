@@ -322,6 +322,19 @@ function renderPresence() {
   filtered.forEach((profile) => {
     const online = state.onlineSlugs.has(profile.slug);
     const row = makeElement("div", "flex min-w-0 items-center gap-2 rounded-xl p-2 hover:bg-slate-50");
+    row.tabIndex = 0;
+    row.setAttribute("role", "link");
+    row.setAttribute("aria-label", `Open ${profile.full_name}'s family homepage`);
+    row.addEventListener("click", (event) => {
+      if (event.target.closest("button")?.classList.contains("family-member-message")) return;
+      window.location.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`;
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        window.location.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`;
+      }
+    });
     const profileAvatar = makeElement("button", "shrink-0 rounded-full");
     profileAvatar.type = "button";
     profileAvatar.append(makeAvatar(profile, "h-9 w-9"));
@@ -334,6 +347,7 @@ function renderPresence() {
     nameLink.addEventListener("click", () => { window.location.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`; });
     info.append(nameLink, makeElement("p", `text-xs ${online ? "text-emerald-700" : "text-slate-500"}`, online ? "● Online now" : "Offline"));
     const message = makeElement("button", "min-h-9 rounded-full px-3 text-xs font-bold text-cyan-900 hover:bg-cyan-50", "Message");
+    message.classList.add("family-member-message");
     message.type = "button";
     message.addEventListener("click", () => openDirectConversation(profile.slug).catch((error) => showStatus(getError(error, "Could not start a conversation."), true)));
     row.append(info, message);
