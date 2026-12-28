@@ -1044,7 +1044,16 @@ async function loadMessages() {
     if (message.media_path) {
       renderMessageMedia(message).then((media) => bubble.append(media)).catch(() => bubble.append(makeElement("p", "", "Attachment unavailable")));
     }
-    bubble.append(makeElement("p", "", message.body));
+    if (message.media_type === "location" && message.body.startsWith("📍 Location:")) {
+      const url = message.body.replace("📍 Location: ", "");
+      const locationLink = makeElement("a", "underline", "📍 Open shared location");
+      locationLink.href = url;
+      locationLink.target = "_blank";
+      locationLink.rel = "noopener";
+      bubble.append(locationLink);
+    } else {
+      bubble.append(makeElement("p", "", message.body));
+    }
     bubble.append(makeElement("p", `mt-1 text-[9px] ${mine ? "text-blue-100" : "text-slate-500"}`, `${formatTime(message.created_at)}${message.edited_at ? " · edited" : ""}`));
     if (mine) {
       const controls = makeElement("div", "mt-1 flex justify-end gap-2");
@@ -1298,10 +1307,6 @@ document.getElementById("message-emoji").addEventListener("click", () => {
   field.value = `${field.value}☺`;
   field.focus();
   syncMessengerComposer();
-});
-
-document.getElementById("message-plus").addEventListener("click", () => {
-  showStatus("Choose Emoji, Photo, or microphone below for Messenger-style actions.");
 });
 
 document.getElementById("thread-back").addEventListener("click", () => {
