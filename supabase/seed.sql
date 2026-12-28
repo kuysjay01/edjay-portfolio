@@ -47,3 +47,20 @@ insert into public.profile_relations (profile_slug, related_slug, related_name, 
   ('cherry', null, 'Lovy Joy Tiana Tampungan', 'child'),
   ('cherry', null, 'Inie Joy Tiana Tampungan', 'child')
 on conflict (profile_slug, relation_type, related_name) do nothing;
+
+update public.profiles as p
+set auth_user_id = u.id
+from auth.users as u
+where p.auth_user_id is null
+  and lower(u.email) = lower(p.slug || '.fanyawan-davi-fam@gmail.com');
+
+update public.profile_relations as r
+set related_slug = p.slug
+from public.profiles as p
+where r.related_slug is null
+  and lower(btrim(p.full_name)) = lower(btrim(r.related_name))
+  and (
+    select count(*)
+    from public.profiles matching_profile
+    where lower(btrim(matching_profile.full_name)) = lower(btrim(r.related_name))
+  ) = 1;

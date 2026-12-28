@@ -12,68 +12,90 @@
     <h1 class="font-serif text-3xl">Family Account Login</h1>
     <form id="login-form" class="mt-6 grid gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6">
       <label>Parent username<input id="username" name="username" autocomplete="username" required placeholder="Miguel Tiana" class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"></label>
-      <label>Child password<input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Edjay" class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"></label>
+      <label>Your name<select id="child-name" name="child_name" required disabled class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"><option value="">Enter parent username first</option></select></label>
+      <label>Password<input id="password" name="password" type="password" autocomplete="current-password" required class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"></label>
       <p id="login-error" class="hidden rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200"></p>
       <button type="submit" class="rounded-xl bg-cyan-500 px-4 py-3 font-bold text-slate-950">Login</button>
     </form>
   </main>
   <script>
     const accountMap = {
-      "Atam David": { Klare: ["klare", "Klare1"] },
-      "Enang Tiana": { Criss: ["criss", "Criss1"] },
-      "Lamfana Tiana": { Royet: ["royet", "Royet1"] },
-      "Gusting Tiana": { Myra: ["myra", "Myra12"] },
-      "Gumising Tiana": { Delia: ["delia", "Delia12"] },
-      "Fening Tiana": { Anna: ["anna", "Anna12"] },
-      "Miguel Tiana": {
-        Randy: ["randy", "Randy1"],
-        Cherry: ["cherry", "Cherry"],
-        Angelie: ["angelie", "Angelie"],
-        Edjay: ["edjay", "Edjay1"],
-        Johnfry: ["johnfry", "Johnfry"]
-      },
-      "Lita Tiana": { Rufina: ["rufina", "Rufina"] }
+      "atam david": [{ name: "Klare", slug: "klare" }],
+      "enang tiana": [{ name: "Criss", slug: "criss" }],
+      "lamfana tiana": [{ name: "Royet", slug: "royet" }],
+      "gusting tiana": [{ name: "Myra", slug: "myra" }],
+      "gumising tiana": [{ name: "Delia", slug: "delia" }],
+      "fening tiana": [{ name: "Anna", slug: "anna" }],
+      "miguel tiana": [
+        { name: "Randy", slug: "randy" },
+        { name: "Cherry", slug: "cherry" },
+        { name: "Angelie", slug: "angelie" },
+        { name: "Edjay", slug: "edjay" },
+        { name: "Johnfry", slug: "johnfry" }
+      ],
+      "lita tiana": [{ name: "Rufina", slug: "rufina" }]
     };
 
     const form = document.getElementById("login-form");
     const error = document.getElementById("login-error");
+    const usernameInput = document.getElementById("username");
+    const childSelect = document.getElementById("child-name");
+    function updateChildOptions() {
+      const parent = accountMap[usernameInput.value.trim().toLowerCase()];
+      childSelect.replaceChildren(new Option(parent ? "Choose your name" : "Enter a valid parent username", ""));
+      childSelect.disabled = !parent;
+      parent?.forEach((child) => {
+        const option = new Option(child.name, child.slug);
+        childSelect.append(option);
+      });
+    }
+    usernameInput.addEventListener("input", updateChildOptions);
+    if (new URLSearchParams(window.location.search).get("reason") === "session-expired") {
+      error.textContent = "Your session expired. Please sign in again.";
+      error.classList.remove("hidden");
+    }
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const username = document.getElementById("username").value.trim();
-      const password = document.getElementById("password").value.trim();
-      const parent = accountMap[username];
+      const password = document.getElementById("password").value;
+      const parent = accountMap[username.toLowerCase()];
       if (!parent) {
         error.textContent = "Invalid parent username.";
         error.classList.remove("hidden");
         return;
       }
-      const child = Object.entries(parent).find(([, [, configuredPassword]]) => configuredPassword === password);
+      const child = parent.find(({ slug }) => slug === childSelect.value);
       if (!child) {
-        error.textContent = "Invalid child password.";
+        error.textContent = "Choose your name before signing in.";
         error.classList.remove("hidden");
         return;
       }
-      const [childName, [profileSlug]] = child;
+      const { name: childName, slug: profileSlug } = child;
       const email = `${profileSlug}.fanyawan-davi-fam@gmail.com`;
-      const response = await fetch(`${window.SUPABASE_CONFIG.url}/auth/v1/token?grant_type=password`, {
-        method: "POST",
-        headers: {
-          apikey: window.SUPABASE_CONFIG.publishableKey,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ email, password })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        error.textContent = data.msg || data.message || "Login failed.";
+      try {
+        const response = await fetch(`${window.SUPABASE_CONFIG.url}/auth/v1/token?grant_type=password`, {
+          method: "POST",
+          headers: {
+            apikey: window.SUPABASE_CONFIG.publishableKey,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          error.textContent = data.msg || data.message || data.error_description || "Login failed.";
+          error.classList.remove("hidden");
+          return;
+        }
+        sessionStorage.setItem("family-access-token", data.access_token);
+        sessionStorage.setItem("family-refresh-token", data.refresh_token);
+        sessionStorage.setItem("family-profile-slug", profileSlug);
+        sessionStorage.setItem("family-child-name", childName);
+        window.location.href = "member.html?v=dashboard-session-refresh-1";
+      } catch {
+        error.textContent = "Could not reach the family account service. Check your connection and try again.";
         error.classList.remove("hidden");
-        return;
       }
-      sessionStorage.setItem("family-access-token", data.access_token);
-      sessionStorage.setItem("family-refresh-token", data.refresh_token);
-      sessionStorage.setItem("family-profile-slug", profileSlug);
-      sessionStorage.setItem("family-child-name", childName);
-      window.location.href = "member.html?v=5ae6504";
     });
   </script>
 </body>

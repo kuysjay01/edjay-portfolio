@@ -36,6 +36,7 @@
     </nav>
   </aside>
   <main class="mx-auto grid max-w-5xl gap-6 px-5 py-8 md:ml-72">
+    <p id="dashboard-status" class="hidden rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-sm text-cyan-100" role="status" aria-live="polite"></p>
     <section id="home" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
       <div class="mb-6 border-b border-slate-800 pb-4">
         <p class="mb-2 text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Public Home Preview</p>
@@ -48,7 +49,8 @@
           <p id="home-experience" class="mt-5"></p>
         </article>
         <aside class="mx-auto w-full max-w-[340px] border border-slate-600 bg-slate-950 p-3 text-sm">
-          <div class="mx-auto flex h-52 w-52 items-center justify-center rounded-full border-4 border-cyan-500/30 bg-slate-900 font-serif text-6xl font-bold text-cyan-300">P</div>
+          <img id="home-photo" class="mx-auto hidden h-52 w-52 rounded-full border-4 border-cyan-500/30 object-cover" alt="">
+          <div id="home-photo-fallback" class="mx-auto flex h-52 w-52 items-center justify-center rounded-full border-4 border-cyan-500/30 bg-slate-900 font-serif text-6xl font-bold text-cyan-300">P</div>
           <dl class="mt-3 border-t border-slate-700 pt-2">
             <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Name</dt><dd id="home-info-name"></dd></div>
             <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Relationship</dt><dd id="home-info-relationship"></dd></div>
@@ -114,112 +116,231 @@
     </div>
   </div>
   <script>
+    const config = window.SUPABASE_CONFIG;
     const slug = sessionStorage.getItem("family-profile-slug");
-    if (!slug) {
-      window.location.href = "login.html";
+    const status = document.getElementById("dashboard-status");
+    let accessToken = sessionStorage.getItem("family-access-token");
+    let refreshToken = sessionStorage.getItem("family-refresh-token");
+
+    function showStatus(message, isError = false) {
+      status.textContent = message;
+      status.classList.remove("hidden", "border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100", "border-red-500/40", "bg-red-500/10", "text-red-200");
+      status.classList.add(...(isError
+        ? ["border-red-500/40", "bg-red-500/10", "text-red-200"]
+        : ["border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100"]));
     }
-    const accessToken = sessionStorage.getItem("family-access-token");
-    if (!accessToken) {
-      window.location.href = "login.html";
-    } else {
-      const profileHeaders = {
-        apikey: window.SUPABASE_CONFIG.publishableKey,
-        Authorization: `Bearer ${accessToken}`
+
+    function clearSession() {
+      ["family-access-token", "family-refresh-token", "family-profile-slug", "family-child-name"].forEach((key) => sessionStorage.removeItem(key));
+    }
+
+    async function refreshSession() {
+      if (!refreshToken) return false;
+      const response = await fetch(`${config.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: "POST",
+        headers: {
+          apikey: config.publishableKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ refresh_token: refreshToken })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.access_token || !data.refresh_token) return false;
+      accessToken = data.access_token;
+      refreshToken = data.refresh_token;
+      sessionStorage.setItem("family-access-token", accessToken);
+      sessionStorage.setItem("family-refresh-token", refreshToken);
+      return true;
+    }
+
+    async function authenticatedFetch(url, options = {}) {
+      const request = () => fetch(url, {
+        ...options,
+        headers: {
+          ...options.headers,
+          apikey: config.publishableKey,
+          Authorization: `Bearer ${accessToken}`
+        }
+      });
+      let response = await request();
+      if (response.status === 401) {
+        if (await refreshSession()) response = await request();
+        else {
+          clearSession();
+          window.location.replace("login.html?reason=session-expired");
+        }
+      }
+      return response;
+    }
+
+    async function getResponseError(response, fallback) {
+      try {
+        const data = await response.json();
+        return data.message || data.msg || data.hint || fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function renderProfile(profile) {
+      document.getElementById("member-name").textContent = profile.full_name;
+      document.getElementById("home-name").textContent = profile.full_name;
+      document.getElementById("home-nickname").textContent = profile.nickname ? `Known as ${profile.nickname}` : "";
+      document.getElementById("home-bio").textContent = profile.bio || "";
+      document.getElementById("home-experience").textContent = profile.experience || "";
+      document.getElementById("home-info-name").textContent = profile.full_name || "";
+      document.getElementById("home-info-relationship").textContent = profile.relationship || "";
+      document.getElementById("home-info-nickname").textContent = profile.nickname || "";
+      document.getElementById("home-info-born").textContent = profile.birth_date || "";
+      document.getElementById("home-info-birthplace").textContent = profile.birthplace || "";
+      document.getElementById("home-info-school").textContent = profile.school || "";
+      document.getElementById("home-info-course").textContent = profile.course || "";
+      document.getElementById("home-info-certificate").textContent = profile.certificate || "";
+      document.getElementById("home-info-talents").textContent = profile.talents || "";
+
+      const photo = document.getElementById("home-photo");
+      const fallback = document.getElementById("home-photo-fallback");
+      photo.onload = () => {
+        photo.classList.remove("hidden");
+        fallback.classList.add("hidden");
       };
-      fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=*`, {
-        headers: profileHeaders
-      }).then(async (response) => {
-        const rows = await response.json();
-        const profile = rows[0];
-        if (!profile) return;
-        document.getElementById("member-name").textContent = profile.full_name;
-        document.getElementById("home-name").textContent = profile.full_name;
-        document.getElementById("home-nickname").textContent = profile.nickname ? `Known as ${profile.nickname}` : "";
-        document.getElementById("home-bio").textContent = profile.bio || "";
-        document.getElementById("home-experience").textContent = profile.experience || "";
-        document.getElementById("home-info-name").textContent = profile.full_name || "";
-        document.getElementById("home-info-relationship").textContent = profile.relationship || "";
-        document.getElementById("home-info-nickname").textContent = profile.nickname || "";
-        document.getElementById("home-info-born").textContent = profile.birth_date || "";
-        document.getElementById("home-info-birthplace").textContent = profile.birthplace || "";
-        document.getElementById("home-info-school").textContent = profile.school || "";
-        document.getElementById("home-info-course").textContent = profile.course || "";
-        document.getElementById("home-info-certificate").textContent = profile.certificate || "";
-        document.getElementById("home-info-talents").textContent = profile.talents || "";
-        document.getElementById("view-profile").classList.remove("hidden");
-        document.getElementById("view-profile").href = `../profiles/${slug}/index.html`;
+      photo.onerror = () => {
+        photo.classList.add("hidden");
+        fallback.classList.remove("hidden");
+      };
+      if (profile.photo_url) {
+        photo.alt = `Portrait of ${profile.full_name}`;
+        photo.src = /^https?:\/\//i.test(profile.photo_url)
+          ? profile.photo_url
+          : new URL(`../${profile.photo_url.replace(/^\/+/, "")}`, window.location.href).href;
+      } else {
+        photo.removeAttribute("src");
+        photo.classList.add("hidden");
+        fallback.classList.remove("hidden");
+      }
 
-        const form = document.getElementById("profile-form");
-        Object.keys(profile).forEach((key) => {
-          if (form.elements[key]) form.elements[key].value = profile[key] || "";
-        });
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const values = Object.fromEntries(new FormData(form));
-          const updateResponse = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}`, {
-            method: "PATCH",
-            headers: {
-              ...profileHeaders,
-              "Content-Type": "application/json",
-              Prefer: "return=minimal"
-            },
-            body: JSON.stringify(values)
-          });
-          alert(updateResponse.ok ? "Profile saved." : "Could not save profile.");
-        });
-
-        fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=id,related_slug,related_name,relation_type&order=relation_type,related_name`, {
-          headers: profileHeaders
-        }).then(async (relationsResponse) => {
-          const relations = await relationsResponse.json();
-          const lists = {
-            parent: document.getElementById("parents-list"),
-            sibling: document.getElementById("siblings-list"),
-            spouse: document.getElementById("spouse-list"),
-            child: document.getElementById("children-list")
-          };
-          relations.forEach((relation) => {
-            const item = document.createElement("article");
-            item.className = "flex items-center justify-between rounded-lg border border-slate-700 p-4";
-            item.innerHTML = `<p class="font-bold"></p><button type="button" class="rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-200">Remove</button>`;
-            item.querySelector("p").textContent = relation.related_name;
-            item.querySelector("button").addEventListener("click", async () => {
-              if (!confirm("Remove this relation?")) return;
-              const response = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profile_relations?id=eq.${relation.id}`, {
-                method: "DELETE",
-                headers: profileHeaders
-              });
-              if (response.ok) item.remove();
-            });
-            lists[relation.relation_type]?.appendChild(item);
-          });
-        });
-
-        document.getElementById("relation-form").addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const type = document.getElementById("relation-type").value;
-          const name = document.getElementById("relation-name").value.trim();
-          const relatedSlug = document.getElementById("relation-slug").value.trim() || null;
-          if (!name) return;
-          const response = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profile_relations`, {
-            method: "POST",
-            headers: {
-              ...profileHeaders,
-              "Content-Type": "application/json",
-              Prefer: "return=minimal"
-            },
-            body: JSON.stringify({
-              profile_slug: slug,
-              related_slug: relatedSlug,
-              related_name: name,
-              relation_type: type
-            })
-          });
-          if (response.ok) window.location.reload();
-          else alert("Could not add family relation.");
-        });
+      document.getElementById("view-profile").classList.remove("hidden");
+      document.getElementById("view-profile").href = `../profiles/${encodeURIComponent(slug)}/index.html`;
+      const form = document.getElementById("profile-form");
+      Object.keys(profile).forEach((key) => {
+        if (form.elements[key]) form.elements[key].value = profile[key] || "";
       });
     }
+
+    async function loadRelations() {
+      const url = `${config.url}/rest/v1/profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=id,related_slug,related_name,relation_type&order=relation_type,related_name`;
+      const response = await authenticatedFetch(url);
+      if (!response.ok) throw new Error(await getResponseError(response, "Could not load family members."));
+      const relations = await response.json();
+      const lists = {
+        parent: document.getElementById("parents-list"),
+        sibling: document.getElementById("siblings-list"),
+        spouse: document.getElementById("spouse-list"),
+        child: document.getElementById("children-list")
+      };
+      Object.values(lists).forEach((list) => list.replaceChildren());
+      relations.forEach((relation) => {
+        const list = lists[relation.relation_type];
+        if (!list) return;
+        const item = document.createElement("article");
+        item.className = "flex items-center justify-between rounded-lg border border-slate-700 p-4";
+        item.innerHTML = `<p class="font-bold"></p><button type="button" class="rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-200">Remove</button>`;
+        const name = item.querySelector("p");
+        if (relation.related_slug) {
+          const link = document.createElement("a");
+          link.className = "font-bold text-cyan-300 hover:underline";
+          link.href = `../profiles/${encodeURIComponent(relation.related_slug)}/index.html`;
+          link.textContent = relation.related_name;
+          name.replaceWith(link);
+        } else {
+          name.textContent = relation.related_name;
+        }
+        item.querySelector("button").addEventListener("click", async () => {
+          if (!confirm("Remove this relation?")) return;
+          try {
+            const response = await authenticatedFetch(`${config.url}/rest/v1/profile_relations?id=eq.${relation.id}`, {
+              method: "DELETE"
+            });
+            if (!response.ok) throw new Error(await getResponseError(response, "Could not remove this family member."));
+            item.remove();
+            showStatus("Family member removed.");
+          } catch (error) {
+            showStatus(error.message || "Could not remove this family member.", true);
+          }
+        });
+        list.appendChild(item);
+      });
+    }
+
+    async function initializeDashboard() {
+      if (!config || !slug || !accessToken) {
+        window.location.replace("login.html");
+        return;
+      }
+      showStatus("Loading your profile...");
+      const profileUrl = `${config.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=*`;
+      const response = await authenticatedFetch(profileUrl);
+      if (!response.ok) throw new Error(await getResponseError(response, "Could not load your profile."));
+      const rows = await response.json();
+      if (!rows.length) {
+        showStatus("No profile data was found for this account. Please contact the family administrator.", true);
+        return;
+      }
+      renderProfile(rows[0]);
+      status.classList.add("hidden");
+      try {
+        await loadRelations();
+      } catch (error) {
+        showStatus(error.message || "Could not load family members.", true);
+      }
+    }
+
+    initializeDashboard().catch((error) => {
+      showStatus(error.message || "Could not load your dashboard.", true);
+    });
+
+    document.getElementById("profile-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = Object.fromEntries(new FormData(form));
+      try {
+        const response = await authenticatedFetch(`${config.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify(values)
+        });
+        if (!response.ok) throw new Error(await getResponseError(response, "Could not save profile."));
+        showStatus("Profile saved.");
+        window.location.reload();
+      } catch (error) {
+        showStatus(error.message || "Could not save profile.", true);
+      }
+    });
+
+    document.getElementById("relation-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const nameInput = document.getElementById("relation-name");
+      const name = nameInput.value.trim();
+      if (!name) return;
+      try {
+        const response = await authenticatedFetch(`${config.url}/rest/v1/profile_relations`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({
+            profile_slug: slug,
+            related_slug: document.getElementById("relation-slug").value.trim() || null,
+            related_name: name,
+            relation_type: document.getElementById("relation-type").value
+          })
+        });
+        if (!response.ok) throw new Error(await getResponseError(response, "Could not add family relation."));
+        nameInput.value = "";
+        await loadRelations();
+        showStatus("Family member added.");
+      } catch (error) {
+        showStatus(error.message || "Could not add family relation.", true);
+      }
+    });
 
     const settingsModal = document.getElementById("settings-modal");
     const settingsButton = document.getElementById("settings-sidebar-button");
@@ -240,7 +361,7 @@
       if (event.target === settingsModal) closeSettings();
     });
     document.getElementById("logout-modal")?.addEventListener("click", () => {
-      sessionStorage.clear();
+      clearSession();
       window.location.href = "login.html";
     });
     document.addEventListener("keydown", (event) => {
@@ -249,14 +370,27 @@
 
     document.getElementById("password-form")?.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const form = new FormData(event.currentTarget);
+      const passwordForm = event.currentTarget;
+      const form = new FormData(passwordForm);
       const password = form.get("new_password");
       const confirmation = form.get("confirm_password");
       if (password !== confirmation) {
         alert("Passwords do not match.");
         return;
       }
-      alert("Password changes can be completed through Supabase Auth Settings.");
+      try {
+        const response = await authenticatedFetch(`${config.url}/auth/v1/user`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password })
+        });
+        if (!response.ok) throw new Error(await getResponseError(response, "Could not change password."));
+        passwordForm.reset();
+        closeSettings();
+        showStatus("Password changed.");
+      } catch (error) {
+        showStatus(error.message || "Could not change password.", true);
+      }
     });
 
     const sidebar = document.getElementById("dashboard-sidebar");
