@@ -26,6 +26,11 @@
     .call-control-icon { display:flex; height:3.25rem; width:3.25rem; align-items:center; justify-content:center; border-radius:9999px; background:rgb(255 255 255 / .22); backdrop-filter:blur(12px); font-size:1.15rem; }
     .call-control[aria-pressed="true"] .call-control-icon { background:white; color:#111827; }
     #voice-call-backdrop.is-visible { display:flex; }
+    #reaction-picker { min-width:min(22rem, calc(100vw - 1rem)); justify-content:center; animation:reaction-picker-in 160ms ease-out; }
+    #reaction-picker .reaction-choice { width:2.5rem; height:2.5rem; transition:transform 140ms ease; }
+    #reaction-picker .reaction-choice:hover,
+    #reaction-picker .reaction-choice:focus-visible { transform:translateY(-8px) scale(1.18); }
+    @keyframes reaction-picker-in { from { opacity:0; transform:translateY(8px) scale(.96); } to { opacity:1; transform:translateY(0) scale(1); } }
     #video-call-dialog.voice-call #local-video { display:none; }
     #video-call-dialog.voice-call #remote-video { display:none; }
     #video-call-dialog.video-off #remote-video { opacity:0; }

@@ -737,12 +737,28 @@ function renderFeed(posts, reactionsByPost, commentsByPost) {
     const reactionLabels = { like:"👍 Like", love:"❤️ Love", care:"🤗 Care", haha:"😂 Haha", wow:"😮 Wow", sad:"😢 Sad", angry:"😡 Angry" };
     const react = makeElement("button", `min-h-10 rounded-full px-4 text-sm font-bold ${ownReaction ? "text-blue-700" : "text-slate-600"} hover:bg-slate-100`, ownReaction ? reactionLabels[ownReaction.reaction_type] || "👍 Like" : "Like");
     react.type = "button";
-    react.addEventListener("click", () => toggleReaction(post, react, "like"));
+    let suppressNextClick = false;
     let reactionPressTimer = 0;
-    react.addEventListener("pointerdown", (event) => {
-      reactionPressTimer = window.setTimeout(() => showReactionPicker(post, react, event.currentTarget), 420);
+    react.addEventListener("click", (event) => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        event.preventDefault();
+        return;
+      }
+      toggleReaction(post, react, "like");
     });
-    ["pointerup","pointercancel","pointerleave"].forEach((eventName) => react.addEventListener(eventName, () => window.clearTimeout(reactionPressTimer)));
+    react.addEventListener("pointerdown", (event) => {
+      suppressNextClick = false;
+      reactionPressTimer = window.setTimeout(() => {
+        suppressNextClick = true;
+        showReactionPicker(post, react, event.currentTarget);
+      }, 350);
+    });
+    react.addEventListener("pointerup", () => window.clearTimeout(reactionPressTimer));
+    react.addEventListener("pointercancel", () => {
+      window.clearTimeout(reactionPressTimer);
+      suppressNextClick = false;
+    });
     const commentButton = makeElement("button", "min-h-10 rounded-full px-4 text-sm font-bold text-slate-600 hover:bg-slate-100", `Comment${comments.length ? ` (${comments.length})` : ""}`);
     commentButton.type = "button";
     commentButton.addEventListener("click", () => article.querySelector(".post-comment-input")?.focus());
@@ -784,7 +800,9 @@ function renderFeed(posts, reactionsByPost, commentsByPost) {
 function showReactionPicker(post, button, anchor) {
   const picker = document.getElementById("reaction-picker");
   const rect = anchor.getBoundingClientRect();
-  picker.style.left = `${Math.max(8, Math.min(window.innerWidth - 270, rect.left))}px`;
+  const pickerWidth = Math.min(352, window.innerWidth - 16);
+  picker.style.width = `${pickerWidth}px`;
+  picker.style.left = `${Math.max(8, Math.min(window.innerWidth - pickerWidth - 8, rect.left))}px`;
   picker.style.top = `${Math.max(8, rect.top - 58)}px`;
   picker.classList.remove("hidden");
   picker.classList.add("flex");
