@@ -45,6 +45,8 @@ const state = {
   recordedChunks: []
 };
 
+document.body.dataset.familyView = "home";
+
 function showStatus(message, isError = false) {
   statusBox.textContent = message;
   statusBox.classList.remove("hidden", "border-cyan-200", "bg-cyan-50", "text-cyan-950", "border-red-200", "bg-red-50", "text-red-900");
