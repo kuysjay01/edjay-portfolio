@@ -334,6 +334,8 @@ function renderMessengerActiveStrip() {
   }
   const ownNote = state.notesBySlug.get(slug);
   createButton.querySelectorAll("[data-own-note]").forEach((element) => element.remove());
+  const createNoteButton = document.getElementById("create-family-note-button");
+  createNoteButton?.querySelectorAll("[data-own-note]").forEach((element) => element.remove());
   if (ownNote) {
     const ownNoteBubble = makeElement("span", "pointer-events-auto absolute -top-8 left-1/2 z-20 max-w-20 -translate-x-1/2 rounded-xl bg-white px-2 py-1 text-[10px] font-semibold leading-3 text-slate-700 shadow");
     ownNoteBubble.dataset.ownNote = "true";
@@ -343,10 +345,12 @@ function renderMessengerActiveStrip() {
       updateNoteProfilePreview();
       openDialog("note-dialog");
     });
-    createButton.classList.add("relative", "pt-7");
-    createButton.append(ownNoteBubble);
+    if (createNoteButton) {
+      createNoteButton.classList.add("relative", "pt-7");
+      createNoteButton.append(ownNoteBubble);
+    }
   } else {
-    createButton.classList.remove("pt-7");
+    createNoteButton?.classList.remove("pt-7");
   }
   state.profiles.filter((profile) => profile.slug !== slug).slice(0, 8).forEach((profile) => {
     const story = state.storyBySlug.get(profile.slug);
@@ -2344,19 +2348,8 @@ document.querySelectorAll("[data-conversation-tab]").forEach((tab) => {
   });
 });
 const createStoryButton = document.getElementById("create-note-button");
-let createStoryLongPress = 0;
-createStoryButton?.addEventListener("pointerdown", () => {
-  createStoryLongPress = window.setTimeout(() => {
-    updateNoteProfilePreview();
-    openDialog("note-dialog");
-  }, 650);
-});
-["pointerup","pointercancel","pointerleave"].forEach((eventName) => {
-  createStoryButton?.addEventListener(eventName, () => window.clearTimeout(createStoryLongPress));
-});
 createStoryButton?.addEventListener("click", () => openDialog("story-dialog"));
-createStoryButton?.addEventListener("contextmenu", (event) => {
-  event.preventDefault();
+document.getElementById("create-family-note-button")?.addEventListener("click", () => {
   updateNoteProfilePreview();
   openDialog("note-dialog");
 });
