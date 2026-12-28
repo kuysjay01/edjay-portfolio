@@ -155,6 +155,21 @@ as $$
     );
 $$;
 
+create or replace function public.family_social_is_conversation_creator(target_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.family_conversations conversation
+    where conversation.id = target_conversation_id
+      and conversation.created_by = public.family_social_current_slug()
+  );
+$$;
+
 create or replace function public.family_social_can_access_realtime_topic(target_topic text)
 returns boolean
 language plpgsql
@@ -358,12 +373,10 @@ drop policy if exists "Creators add active family members" on public.family_conv
 create policy "Creators add active family members"
 on public.family_conversation_members for insert to authenticated
 with check (
-  public.family_social_profile_is_active(profile_slug)
-  and exists (
-    select 1
-    from public.family_conversations conversation
-    where conversation.id = conversation_id
-      and conversation.created_by = public.family_social_current_slug()
+  public.family_social_is_conversation_creator(conversation_id)
+  and (
+    profile_slug = public.family_social_current_slug()
+    or public.family_social_profile_is_active(profile_slug)
   )
 );
 
@@ -544,10 +557,12 @@ using (
 revoke all on function public.family_social_current_slug() from public, anon;
 revoke all on function public.family_social_profile_is_active(text) from public, anon;
 revoke all on function public.family_social_is_conversation_member(uuid) from public, anon;
+revoke all on function public.family_social_is_conversation_creator(uuid) from public, anon;
 revoke all on function public.family_social_can_access_realtime_topic(text) from public, anon;
 grant execute on function public.family_social_current_slug() to authenticated;
 grant execute on function public.family_social_profile_is_active(text) to authenticated;
 grant execute on function public.family_social_is_conversation_member(uuid) to authenticated;
+grant execute on function public.family_social_is_conversation_creator(uuid) to authenticated;
 grant execute on function public.family_social_can_access_realtime_topic(text) to authenticated;
 
 notify pgrst, 'reload schema';

@@ -1003,6 +1003,7 @@ async function editMessage(message) {
     return;
   }
   await loadMessages();
+  await loadConversations();
 }
 
 async function deleteMessage(message) {
@@ -1016,6 +1017,7 @@ async function deleteMessage(message) {
     return;
   }
   await loadMessages();
+  await loadConversations();
 }
 
 document.getElementById("message-form").addEventListener("submit", async (event) => {
