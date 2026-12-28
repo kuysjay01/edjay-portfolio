@@ -223,7 +223,7 @@
           profileSlug,
           childName
         });
-        window.location.href = "member.html?v=family-profiles-1";
+        window.location.replace("member.html?v=family-profiles-1");
       } catch {
         error.textContent = "Could not reach the family account service. Check your connection and try again.";
         error.classList.remove("hidden");
