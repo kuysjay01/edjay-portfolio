@@ -735,7 +735,7 @@ function renderFeed(posts, reactionsByPost, commentsByPost) {
     const reactionCount = reactions.length ? `${reactions.length} ${reactions.length === 1 ? "reaction" : "reactions"}` : "Be the first to react";
     footer.append(makeElement("span", "text-xs text-slate-500", reactionCount));
     const reactionLabels = { like:"👍 Like", love:"❤️ Love", care:"🤗 Care", haha:"😂 Haha", wow:"😮 Wow", sad:"😢 Sad", angry:"😡 Angry" };
-    const react = makeElement("button", `min-h-10 rounded-full px-4 text-sm font-bold ${ownReaction ? "text-blue-700" : "text-slate-600"} hover:bg-slate-100`, ownReaction ? reactionLabels[ownReaction.reaction_type] || "👍 Like" : "Like");
+    const react = makeElement("button", `reaction-trigger touch-none select-none min-h-10 rounded-full px-4 text-sm font-bold ${ownReaction ? "text-blue-700" : "text-slate-600"} hover:bg-slate-100`, ownReaction ? reactionLabels[ownReaction.reaction_type] || "👍 Like" : "👍 Like");
     react.type = "button";
     let suppressNextClick = false;
     let reactionPressTimer = 0;
@@ -755,9 +755,15 @@ function renderFeed(posts, reactionsByPost, commentsByPost) {
       }, 350);
     });
     react.addEventListener("pointerup", () => window.clearTimeout(reactionPressTimer));
+    react.addEventListener("pointerleave", () => window.clearTimeout(reactionPressTimer));
     react.addEventListener("pointercancel", () => {
       window.clearTimeout(reactionPressTimer);
       suppressNextClick = false;
+    });
+    react.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      suppressNextClick = true;
+      showReactionPicker(post, react, react);
     });
     const commentButton = makeElement("button", "min-h-10 rounded-full px-4 text-sm font-bold text-slate-600 hover:bg-slate-100", `Comment${comments.length ? ` (${comments.length})` : ""}`);
     commentButton.type = "button";
