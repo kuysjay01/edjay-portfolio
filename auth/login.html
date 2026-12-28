@@ -132,6 +132,7 @@
       <button type="submit" class="button">Login</button>
     </form>
   </main>
+  <script src="../assets/family-session.js"></script>
   <script>
     const accountMap = {
       "atam david": [{ name: "Klare", slug: "klare" }],
@@ -154,6 +155,11 @@
     const error = document.getElementById("login-error");
     const usernameInput = document.getElementById("username");
     const childSelect = document.getElementById("child-name");
+    const accountSession = window.FamilyAccountSession;
+    if (accountSession.hasSession()) {
+      window.location.replace("member.html?v=family-profiles-1");
+    }
+
     function updateChildOptions() {
       const parent = accountMap[usernameInput.value.trim().toLowerCase()];
       childSelect.replaceChildren(new Option(parent ? "Choose your name" : "Enter a valid parent username", ""));
@@ -201,10 +207,12 @@
           error.classList.remove("hidden");
           return;
         }
-        sessionStorage.setItem("family-access-token", data.access_token);
-        sessionStorage.setItem("family-refresh-token", data.refresh_token);
-        sessionStorage.setItem("family-profile-slug", profileSlug);
-        sessionStorage.setItem("family-child-name", childName);
+        accountSession.save({
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token,
+          profileSlug,
+          childName
+        });
         window.location.href = "member.html?v=family-profiles-1";
       } catch {
         error.textContent = "Could not reach the family account service. Check your connection and try again.";

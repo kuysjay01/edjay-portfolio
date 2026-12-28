@@ -116,12 +116,14 @@
       <button id="logout-modal" type="button" class="mt-5 w-full rounded-lg bg-red-500/20 px-4 py-3 text-sm font-semibold text-red-200">Logout</button>
     </div>
   </div>
+  <script src="../assets/family-session.js"></script>
   <script>
     const config = window.SUPABASE_CONFIG;
-    const slug = sessionStorage.getItem("family-profile-slug");
+    const accountSession = window.FamilyAccountSession;
+    const slug = accountSession.getProfileSlug();
     const status = document.getElementById("dashboard-status");
-    let accessToken = sessionStorage.getItem("family-access-token");
-    let refreshToken = sessionStorage.getItem("family-refresh-token");
+    let accessToken = accountSession.getAccessToken();
+    let refreshToken = accountSession.getRefreshToken();
 
     function showStatus(message, isError = false) {
       status.textContent = message;
@@ -132,7 +134,7 @@
     }
 
     function clearSession() {
-      ["family-access-token", "family-refresh-token", "family-profile-slug", "family-child-name"].forEach((key) => sessionStorage.removeItem(key));
+      accountSession.clear();
     }
 
     async function refreshSession() {
@@ -149,8 +151,7 @@
       if (!response.ok || !data.access_token || !data.refresh_token) return false;
       accessToken = data.access_token;
       refreshToken = data.refresh_token;
-      sessionStorage.setItem("family-access-token", accessToken);
-      sessionStorage.setItem("family-refresh-token", refreshToken);
+      accountSession.updateTokens(accessToken, refreshToken);
       return true;
     }
 
