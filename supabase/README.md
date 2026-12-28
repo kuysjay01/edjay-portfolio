@@ -8,10 +8,12 @@
 6. Link the Auth users to family profiles by matching the Super Admin email or each member's `<slug>.fanyawan-davi-fam@gmail.com` address to `auth.users.email`.
 7. Keep `role = 'super_admin'` only on the Super Admin profile.
 8. Run `account-management-migration.sql` to enable reversible account disabling and the audit history.
-9. Run `profile-photo-storage-migration.sql` to create the public photo bucket and owner-only upload/delete policies.
-10. Run `family-account-invites-migration.sql` to enable member-created accounts and approval gating.
-11. Run `family-social-migration.sql` to enable the private family feed, stories, messaging, presence, calls, live sessions, and media bucket.
-12. Deploy `functions/family-account-invites/index.ts` as the `family-account-invites` Edge Function with JWT verification enabled.
+9. Run `family-parent-assignments-migration.sql` to enable Super Admin parent/child assignments and reciprocal profile links.
+10. Run `profile-photo-storage-migration.sql` to create the public photo bucket and owner-only upload/delete policies.
+11. Run `family-account-invites-migration.sql` to enable member-created accounts and approval gating.
+12. Run `family-account-service-role-migration.sql` to grant the Edge Function its required table and sequence access.
+13. Run `family-social-migration.sql` to enable the private family feed, stories, messaging, presence, calls, live sessions, and media bucket.
+14. Deploy `functions/family-account-invites/index.ts` as the `family-account-invites` Edge Function with JWT verification enabled.
 
 Use the Supabase **Project URL** and **publishable/anon key** in the static website.
 Never commit or expose the `service_role` key or Facebook App Secret.
@@ -30,6 +32,8 @@ where p.auth_user_id is null
 ```
 
 The shared family login accepts `admin` or `super admin` as the Super Admin username. Each Super Admin login must have its own `family_profiles` row with `role = 'super_admin'`, a unique slug, and its Auth user linked in `auth_user_id`. Add that login to `superAdminAccount` in `auth/login.html`; its email is used for Supabase Auth sign-in.
+
+Super Admins can assign one or more parent profiles to each child from the account dashboard. Each assignment creates both the child's parent link and the parent's child link in one database transaction. The linked parent's full name is accepted as a family username for that child, provided the child has an active login account.
 
 The Super Admin dashboard can edit member profile details, disable and recover member accounts, and review sign-in and profile/family changes. Disabling is reversible and keeps the Auth user and profile record; the family website denies disabled accounts access and hides their profile publicly. Permanent Auth-user deletion and login-email/password changes are not available from the static website because it must never contain a Supabase service-role key. Manage those credentials only in the Supabase Dashboard.
 

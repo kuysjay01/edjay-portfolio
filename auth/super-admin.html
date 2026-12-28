@@ -62,6 +62,7 @@
   <aside id="admin-sidebar" class="fixed bottom-0 left-0 top-[73px] z-40 hidden w-72 overflow-y-auto border-r border-slate-800 bg-slate-900 p-5 shadow-xl" aria-label="Super Admin menu" aria-hidden="true">
     <nav aria-label="Account management navigation" class="flex flex-col gap-1">
       <a href="#accounts" class="block min-h-11 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Manage accounts</a>
+      <a href="#parent-assignments" class="block min-h-11 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Parent assignments</a>
       <a href="#activity" class="block min-h-11 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Login &amp; update history</a>
       <button id="sidebar-logout" type="button" class="mt-3 block min-h-11 w-full rounded-xl px-3 py-2.5 text-left text-sm text-red-200 hover:bg-slate-800">Logout</button>
     </nav>
@@ -88,6 +89,29 @@
         </select>
       </div>
       <div id="account-list" class="mt-4 grid gap-3 lg:grid-cols-2" aria-live="polite"></div>
+    </section>
+    <section id="parent-assignments" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+      <div>
+        <p class="text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Family links</p>
+        <h2 class="mt-1 font-serif text-2xl">Assign children to parents</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Choose a child and parent profile. Both profiles will be linked automatically. The parent’s full name will work as a family username for the child when that child has an active login account. You can assign more than one parent.</p>
+      </div>
+      <form id="parent-assignment-form" class="mt-5 grid gap-3 sm:grid-cols-2">
+        <label class="grid gap-1 text-sm text-slate-300">Child or user
+          <select id="parent-assignment-child" required class="min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+            <option value="">Choose a child or user</option>
+          </select>
+        </label>
+        <label class="grid gap-1 text-sm text-slate-300">Parent
+          <select id="parent-assignment-parent" required class="min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+            <option value="">Choose a parent</option>
+          </select>
+        </label>
+        <div class="flex justify-end sm:col-span-2">
+          <button type="submit" class="min-h-11 rounded-lg bg-cyan-500 px-4 py-2 font-bold text-slate-950">Assign parent</button>
+        </div>
+      </form>
+      <div id="parent-assignment-list" class="mt-5 grid gap-3" aria-live="polite"></div>
     </section>
     <section id="activity" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
       <div>
@@ -157,6 +181,10 @@
       const app = document.getElementById("admin-app");
       const accountList = document.getElementById("account-list");
       const activityList = document.getElementById("activity-list");
+      const parentAssignmentForm = document.getElementById("parent-assignment-form");
+      const parentAssignmentChild = document.getElementById("parent-assignment-child");
+      const parentAssignmentParent = document.getElementById("parent-assignment-parent");
+      const parentAssignmentList = document.getElementById("parent-assignment-list");
       const accountSearch = document.getElementById("account-search");
       const accountStatusFilter = document.getElementById("account-status-filter");
       const activityAccountFilter = document.getElementById("activity-account-filter");
@@ -169,6 +197,7 @@
       let accessToken = accountSession.getAccessToken();
       let refreshToken = accountSession.getRefreshToken();
       let accounts = [];
+      let parentAssignments = [];
       let editingSlug = "";
       let activityOffset = 0;
       let isLoadingMore = false;
@@ -225,11 +254,11 @@
         return response;
       }
 
-      async function responseError(response, fallback) {
+      async function responseError(response, fallback, migrationHint = "Run supabase/account-management-migration.sql in the Supabase SQL Editor to enable account management and activity history.") {
         try {
           const data = await response.json();
           if (data.code === "42703" || data.code === "PGRST202") {
-            return "Run supabase/account-management-migration.sql in the Supabase SQL Editor to enable account management and activity history.";
+            return migrationHint;
           }
           return data.message || data.msg || data.hint || fallback;
         } catch {
@@ -289,11 +318,104 @@
         });
       }
 
+      function populateParentAssignmentOptions() {
+        const childSlug = parentAssignmentChild.value;
+        const parentSlug = parentAssignmentParent.value;
+        parentAssignmentChild.replaceChildren(new Option("Choose a child or user", ""));
+        parentAssignmentParent.replaceChildren(new Option("Choose a parent", ""));
+        accounts.forEach((account) => {
+          const label = `${account.full_name} (/${account.slug})${account.account_status === "disabled" ? " · Disabled" : ""}`;
+          parentAssignmentChild.add(new Option(label, account.slug));
+          parentAssignmentParent.add(new Option(label, account.slug));
+        });
+        if (accounts.some((account) => account.slug === childSlug)) parentAssignmentChild.value = childSlug;
+        if (accounts.some((account) => account.slug === parentSlug)) parentAssignmentParent.value = parentSlug;
+        updateParentAssignmentOptions();
+      }
+
+      function updateParentAssignmentOptions() {
+        const childSlug = parentAssignmentChild.value;
+        Array.from(parentAssignmentParent.options).forEach((option) => {
+          option.disabled = Boolean(childSlug && option.value === childSlug);
+        });
+        if (parentAssignmentParent.value === childSlug) parentAssignmentParent.value = "";
+      }
+
+      function renderParentAssignments() {
+        parentAssignmentList.replaceChildren();
+        if (!parentAssignments.length) {
+          addText(parentAssignmentList, "p", "rounded-xl border border-slate-800 p-4 text-sm text-slate-400", "No parent assignments have been added yet.");
+          return;
+        }
+        const accountsBySlug = new Map(accounts.map((account) => [account.slug, account]));
+        parentAssignments.forEach((assignment) => {
+          const child = accountsBySlug.get(assignment.profile_slug);
+          const parent = accountsBySlug.get(assignment.related_slug);
+          if (!child || !parent) return;
+          const row = document.createElement("article");
+          row.className = "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4";
+          const description = document.createElement("p");
+          description.className = "min-w-0 break-words text-sm text-slate-200";
+          description.textContent = `${child.full_name} is a child of ${parent.full_name}`;
+          row.append(description);
+          const removeButton = addText(row, "button", "min-h-11 rounded-lg border border-red-500/40 px-3 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/10", "Remove assignment");
+          removeButton.type = "button";
+          removeButton.setAttribute("aria-label", `Remove ${parent.full_name} as a parent of ${child.full_name}`);
+          removeButton.addEventListener("click", () => changeParentAssignment(child, parent, false));
+          parentAssignmentList.append(row);
+        });
+      }
+
+      async function loadParentAssignments() {
+        const params = new URLSearchParams({
+          select: "profile_slug,related_slug",
+          relation_type: "eq.parent",
+          related_slug: "not.is.null",
+          order: "profile_slug.asc,related_slug.asc"
+        });
+        const response = await authenticatedFetch(`${config.url}/rest/v1/family_profile_relations?${params}`);
+        if (!response.ok) throw new Error(await responseError(response, "Could not load parent assignments."));
+        parentAssignments = await response.json();
+        renderParentAssignments();
+      }
+
+      async function changeParentAssignment(child, parent, assignParent) {
+        const action = assignParent ? "Assign" : "Remove";
+        if (!assignParent && !confirm(`Remove ${parent.full_name} as a parent of ${child.full_name}?`)) return;
+        try {
+          const response = await authenticatedFetch(`${config.url}/rest/v1/rpc/set_family_parent_assignment`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              child_slug: child.slug,
+              parent_slug: parent.slug,
+              assign_parent: assignParent
+            })
+          });
+          if (!response.ok) {
+            throw new Error(await responseError(
+              response,
+              `Could not ${action.toLowerCase()} this parent relationship.`,
+              "Run supabase/family-parent-assignments-migration.sql in the Supabase SQL Editor to enable parent assignments."
+            ));
+          }
+          await loadParentAssignments();
+          showStatus(assignParent
+            ? `${parent.full_name} was linked as a parent of ${child.full_name}. The parent’s name can now be used as the child’s family username.`
+            : `${parent.full_name} was unlinked as a parent of ${child.full_name}.`);
+          loadActivity(true).catch((error) => showStatus(error.message || "The assignment changed, but its activity history could not be refreshed.", true));
+        } catch (error) {
+          showStatus(error.message || `Could not ${action.toLowerCase()} this parent relationship.`, true);
+        }
+      }
+
       async function loadAccounts() {
         const url = `${config.url}/rest/v1/family_profiles?role=eq.member&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url,account_status,updated_at&order=full_name.asc`;
         const response = await authenticatedFetch(url);
         if (!response.ok) throw new Error(await responseError(response, "Could not load family accounts."));
         accounts = await response.json();
+        populateParentAssignmentOptions();
+        renderParentAssignments();
         const activeCount = accounts.filter((account) => account.account_status === "active").length;
         accountCounts.textContent = `${accounts.length} total · ${activeCount} active · ${accounts.length - activeCount} disabled`;
         renderAccounts();
@@ -459,6 +581,22 @@
         }
       });
 
+      parentAssignmentForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const child = accounts.find((account) => account.slug === parentAssignmentChild.value);
+        const parent = accounts.find((account) => account.slug === parentAssignmentParent.value);
+        if (!child || !parent || child.slug === parent.slug) {
+          showStatus("Choose two different family profiles for the child and parent.", true);
+          return;
+        }
+        if (parentAssignments.some((assignment) => assignment.profile_slug === child.slug && assignment.related_slug === parent.slug)) {
+          showStatus(`${parent.full_name} is already assigned as a parent of ${child.full_name}.`);
+          return;
+        }
+        changeParentAssignment(child, parent, true);
+      });
+      parentAssignmentChild.addEventListener("change", updateParentAssignmentOptions);
+
       document.getElementById("edit-close").addEventListener("click", closeEditor);
       document.getElementById("edit-cancel").addEventListener("click", closeEditor);
       editModal.addEventListener("click", (event) => {
@@ -568,7 +706,7 @@
         document.getElementById("admin-name").textContent = ownProfile.full_name || "Account Management";
         app.hidden = false;
         hideStatus();
-        const results = await Promise.allSettled([loadAccounts(), loadActivity(true)]);
+        const results = await Promise.allSettled([loadAccounts(), loadParentAssignments(), loadActivity(true)]);
         const failed = results.find((result) => result.status === "rejected");
         if (failed) showStatus(failed.reason.message || "Some account-management data could not be loaded.", true);
       }

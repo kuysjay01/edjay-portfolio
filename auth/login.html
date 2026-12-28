@@ -116,12 +116,12 @@
     <form id="login-form" class="login-card">
       <div class="field floating-field">
         <input id="username" name="username" autocomplete="username" required placeholder=" ">
-        <label for="username">Family username</label>
+        <label for="username">Parent or family username</label>
       </div>
       <div class="field select-field">
         <label for="child-name">Your name</label>
         <select id="child-name" name="child_name" required disabled>
-          <option value="">Enter parent username first</option>
+          <option value="">Enter parent or family username first</option>
         </select>
       </div>
       <p id="account-options-status" class="hidden" role="status" aria-live="polite"></p>
@@ -196,7 +196,7 @@
           account_status: "eq.active"
         });
         const relationParams = new URLSearchParams({
-          select: "profile_slug,related_slug",
+          select: "profile_slug,related_slug,relation_type",
           related_slug: "not.is.null"
         });
         const [profilesResponse, relationsResponse] = await Promise.all([
@@ -229,8 +229,14 @@
           const related = relation.related_slug
             ? profilesBySlug.get(relation.related_slug)
             : profiles.find((candidate) => candidate.full_name.trim().toLowerCase() === relation.related_name.trim().toLowerCase());
-          addChildOption(profile, related);
-          addChildOption(related, profile);
+          if (relation.relation_type === "parent") {
+            addChildOption(related, profile);
+          } else if (relation.relation_type === "child") {
+            addChildOption(profile, related);
+          } else {
+            addChildOption(profile, related);
+            addChildOption(related, profile);
+          }
         });
         updateChildOptions();
       } catch (loadError) {
