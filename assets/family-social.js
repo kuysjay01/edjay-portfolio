@@ -42,7 +42,8 @@ const state = {
   live: null,
   storyBySlug: new Map(),
   mediaRecorder: null,
-  recordedChunks: []
+  recordedChunks: [],
+  recentUnreadMessages: []
 };
 
 const unreadStorageKey = `family-message-unread:${slug || "member"}`;
@@ -1049,17 +1050,19 @@ async function loadConversations() {
     conversations.forEach((conversation) => {
       conversation.lastMessage = lastMessageByConversation.get(conversation.id) || null;
     });
+    state.recentUnreadMessages = recentMessages || [];
   }
   state.conversations = conversations;
   const read = getReadState();
   const unreadState = getUnreadState();
   conversations.forEach((conversation) => {
-    if (conversation.lastMessage?.sender_profile_slug && conversation.lastMessage.sender_profile_slug !== slug) {
-      const lastRead = read[conversation.id] ? new Date(read[conversation.id]).getTime() : 0;
-      if (new Date(conversation.lastMessage.created_at).getTime() > lastRead) {
-        unreadState[conversation.id] = Math.max(1, unreadState[conversation.id] || 1);
-      }
-    }
+    const lastRead = read[conversation.id] ? new Date(read[conversation.id]).getTime() : 0;
+    const unreadCount = (state.recentUnreadMessages || []).filter((message) =>
+      message.conversation_id === conversation.id
+      && message.sender_profile_slug !== slug
+      && new Date(message.created_at).getTime() > lastRead
+    ).length;
+    unreadState[conversation.id] = unreadCount;
   });
   saveUnreadState(unreadState);
   updateUnreadBadge();
