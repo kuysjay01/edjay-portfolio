@@ -966,6 +966,7 @@ async function openDirectConversation(otherSlug) {
 
 async function openConversation(conversation) {
   state.currentConversation = conversation;
+  document.getElementById("messages-view").classList.add("thread-open");
   document.getElementById("thread-empty").classList.add("hidden");
   document.getElementById("thread-panel").classList.remove("hidden");
   document.getElementById("thread-panel").classList.add("flex");
@@ -1040,7 +1041,7 @@ async function loadMessages() {
     }
     const row = makeElement("div", `flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`);
     if (!mine) row.append(makeAvatar(getProfile(message.sender_profile_slug), "h-7 w-7"));
-    const bubble = makeElement("article", `max-w-[78%] whitespace-pre-wrap break-words px-3 py-2 text-[15px] leading-5 ${mine ? "rounded-[18px] rounded-br-md bg-[#0084ff] text-white" : "rounded-[18px] rounded-bl-md bg-[#e4e6eb] text-slate-900"}`);
+    const bubble = makeElement("article", `max-w-[78%] whitespace-pre-wrap break-words px-3 py-2 text-[15px] leading-5 ${mine ? "rounded-[18px] rounded-br-md bg-gradient-to-br from-[#aa00ff] to-[#0070f6] text-white" : "rounded-[18px] rounded-bl-md bg-[#e4e6eb] text-slate-900"}`);
     if (message.media_path) {
       renderMessageMedia(message).then((media) => bubble.append(media)).catch(() => bubble.append(makeElement("p", "", "Attachment unavailable")));
     }
@@ -1375,6 +1376,7 @@ emojiChoices.forEach((emoji) => {
 document.getElementById("thread-back").addEventListener("click", () => {
   window.clearInterval(state.messagesTimer);
   state.currentConversation = null;
+  document.getElementById("messages-view").classList.remove("thread-open");
   document.getElementById("thread-panel").classList.add("hidden");
   document.getElementById("thread-empty").classList.remove("hidden");
 });
