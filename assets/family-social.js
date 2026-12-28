@@ -309,6 +309,45 @@ function renderMessengerActiveStrip() {
   const strip = document.getElementById("messenger-active-strip");
   if (!strip) return;
   strip.querySelectorAll("[data-messenger-profile]").forEach((element) => element.remove());
+  const createButton = document.getElementById("create-note-button");
+  const ownStory = state.storyBySlug.get(slug);
+  const createStoryAvatar = document.getElementById("create-story-avatar");
+  createStoryAvatar?.querySelectorAll("[data-story-preview]").forEach((element) => element.remove());
+  if (ownStory?.media_path) {
+    signMedia(ownStory.media_path).then((url) => {
+      if (ownStory.media_type === "audio") {
+        createStoryAvatar.append(makeElement("span", "relative z-10", "♪"));
+        return;
+      }
+      const preview = ownStory.media_type === "video"
+        ? makeElement("video", "absolute inset-0 h-full w-full rounded-full object-cover")
+        : makeElement("img", "absolute inset-0 h-full w-full rounded-full object-cover");
+      preview.dataset.storyPreview = "true";
+      preview.src = url;
+      if (ownStory.media_type === "video") {
+        preview.muted = true;
+        preview.playsInline = true;
+        preview.play().catch(() => {});
+      }
+      createStoryAvatar.append(preview);
+    }).catch(() => {});
+  }
+  const ownNote = state.notesBySlug.get(slug);
+  createButton.querySelectorAll("[data-own-note]").forEach((element) => element.remove());
+  if (ownNote) {
+    const ownNoteBubble = makeElement("span", "pointer-events-auto absolute -top-8 left-1/2 z-20 max-w-20 -translate-x-1/2 rounded-xl bg-white px-2 py-1 text-[10px] font-semibold leading-3 text-slate-700 shadow");
+    ownNoteBubble.dataset.ownNote = "true";
+    ownNoteBubble.textContent = ownNote.body;
+    ownNoteBubble.addEventListener("click", (event) => {
+      event.stopPropagation();
+      updateNoteProfilePreview();
+      openDialog("note-dialog");
+    });
+    createButton.classList.add("relative", "pt-7");
+    createButton.append(ownNoteBubble);
+  } else {
+    createButton.classList.remove("pt-7");
+  }
   state.profiles.filter((profile) => profile.slug !== slug).slice(0, 8).forEach((profile) => {
     const story = state.storyBySlug.get(profile.slug);
     const note = state.notesBySlug.get(profile.slug);
@@ -335,6 +374,28 @@ function renderMessengerActiveStrip() {
     const avatarWrap = makeElement("span", "relative");
     const avatar = makeAvatar(profile, "h-16 w-16");
     avatar.classList.add(story ? "ring-2" : "ring-1", "ring-blue-500", "ring-offset-2");
+    if (story?.media_path) {
+      signMedia(story.media_path).then((url) => {
+        if (story.media_type === "audio") {
+          avatar.setAttribute("title", "Audio story");
+          avatar.append(makeElement("span", "absolute inset-0 flex items-center justify-center rounded-full bg-black/25 text-xl text-white", "♪"));
+          return;
+        }
+        if (story.media_type === "video") {
+          const preview = makeElement("video", "absolute inset-0 h-full w-full rounded-full object-cover");
+          preview.src = url;
+          preview.muted = true;
+          preview.playsInline = true;
+          preview.play().catch(() => {});
+          avatar.append(preview);
+          return;
+        }
+        const preview = makeElement("img", "absolute inset-0 h-full w-full rounded-full object-cover");
+        preview.src = url;
+        preview.alt = "";
+        avatar.append(preview);
+      }).catch(() => {});
+    }
     avatarWrap.append(avatar);
     if (state.onlineSlugs.has(profile.slug)) {
       avatarWrap.append(makeElement("span", "presence-dot absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500"));
@@ -2282,7 +2343,52 @@ document.querySelectorAll("[data-conversation-tab]").forEach((tab) => {
     renderConversations();
   });
 });
-document.getElementById("create-note-button")?.addEventListener("click", () => openDialog("note-dialog"));
+const createStoryButton = document.getElementById("create-note-button");
+let createStoryLongPress = 0;
+createStoryButton?.addEventListener("pointerdown", () => {
+  createStoryLongPress = window.setTimeout(() => {
+    updateNoteProfilePreview();
+    openDialog("note-dialog");
+  }, 650);
+});
+["pointerup","pointercancel","pointerleave"].forEach((eventName) => {
+  createStoryButton?.addEventListener(eventName, () => window.clearTimeout(createStoryLongPress));
+});
+createStoryButton?.addEventListener("click", () => openDialog("story-dialog"));
+createStoryButton?.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+  updateNoteProfilePreview();
+  openDialog("note-dialog");
+});
+document.getElementById("note-body")?.addEventListener("input", (event) => {
+  const share = document.getElementById("note-share");
+  const hasText = event.currentTarget.value.trim().length > 0;
+  share.disabled = !hasText;
+  share.classList.toggle("text-slate-300", !hasText);
+  share.classList.toggle("text-blue-600", hasText);
+});
+
+document.getElementById("note-dialog")?.addEventListener("close", () => {
+  document.getElementById("note-body").value = "";
+  const share = document.getElementById("note-share");
+  share.disabled = true;
+  share.classList.add("text-slate-300");
+  share.classList.remove("text-blue-600");
+});
+
+function updateNoteProfilePreview() {
+  const photo = document.getElementById("note-profile-photo");
+  const fallback = document.getElementById("note-profile-fallback");
+  if (state.profile?.photo_url) {
+    photo.src = familyAssetUrl(state.profile.photo_url);
+    photo.classList.remove("hidden");
+    fallback.classList.add("hidden");
+  } else {
+    photo.classList.add("hidden");
+    fallback.textContent = initials(state.profile?.full_name);
+  }
+}
+updateNoteProfilePreview();
 document.getElementById("note-share")?.addEventListener("click", async () => {
   const body = document.getElementById("note-body").value.trim();
   const status = document.getElementById("note-status");
