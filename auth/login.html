@@ -91,7 +91,7 @@
         sessionStorage.setItem("family-refresh-token", data.refresh_token);
         sessionStorage.setItem("family-profile-slug", profileSlug);
         sessionStorage.setItem("family-child-name", childName);
-        window.location.href = "member.html?v=dashboard-session-refresh-1";
+        window.location.href = "member.html?v=family-profiles-1";
       } catch {
         error.textContent = "Could not reach the family account service. Check your connection and try again.";
         error.classList.remove("hidden");

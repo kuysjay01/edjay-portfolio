@@ -220,7 +220,7 @@
       }
 
       document.getElementById("view-profile").classList.remove("hidden");
-      document.getElementById("view-profile").href = `../profiles/${encodeURIComponent(slug)}/index.html`;
+      document.getElementById("view-profile").href = `profile.html?slug=${encodeURIComponent(slug)}`;
       const form = document.getElementById("profile-form");
       Object.keys(profile).forEach((key) => {
         if (form.elements[key]) form.elements[key].value = profile[key] || "";
@@ -249,7 +249,7 @@
         if (relation.related_slug) {
           const link = document.createElement("a");
           link.className = "font-bold text-cyan-300 hover:underline";
-          link.href = `../profiles/${encodeURIComponent(relation.related_slug)}/index.html`;
+          link.href = `profile.html?slug=${encodeURIComponent(relation.related_slug)}`;
           link.textContent = relation.related_name;
           name.replaceWith(link);
         } else {
