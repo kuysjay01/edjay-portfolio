@@ -72,6 +72,7 @@
       status.textContent = message;
       status.classList.remove("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100");
       status.classList.add("border-red-500/40", "bg-red-500/10", "text-red-200");
+      status.classList.remove("hidden");
     }
 
     function appendDetail(list, label, value) {
@@ -90,6 +91,8 @@
 
     function renderProfile(profile) {
       document.title = `${profile.full_name} | Family Profile`;
+      status.classList.remove("border-red-500/40", "bg-red-500/10", "text-red-200");
+      status.classList.add("border-cyan-500/30", "bg-cyan-500/10", "text-cyan-100");
       document.getElementById("profile-name").textContent = profile.full_name;
       document.getElementById("profile-nickname").textContent = profile.nickname ? `Known as ${profile.nickname}` : "";
       document.getElementById("profile-relationship").textContent = profile.relationship || "";
@@ -97,8 +100,11 @@
       document.getElementById("profile-experience").textContent = profile.experience || "";
       const initial = document.getElementById("profile-initial");
       initial.textContent = profile.full_name.trim().charAt(0).toUpperCase();
+      initial.classList.remove("hidden");
 
       const photo = document.getElementById("profile-photo");
+      photo.classList.add("hidden");
+      photo.removeAttribute("src");
       photo.alt = `Portrait of ${profile.full_name}`;
       photo.onload = () => {
         photo.classList.remove("hidden");
@@ -115,6 +121,7 @@
       }
 
       const details = document.getElementById("profile-details");
+      details.textContent = "";
       appendDetail(details, "Name", profile.full_name);
       appendDetail(details, "Relationship", profile.relationship);
       appendDetail(details, "Nickname", profile.nickname);
@@ -126,11 +133,13 @@
     async function loadFamily() {
       const response = await fetch(
         `${config.url}/rest/v1/profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=related_slug,related_name,relation_type&order=relation_type,related_name`,
-        { headers: { apikey: config.publishableKey } }
+        { headers: { apikey: config.publishableKey }, cache: "no-store" }
       );
       if (!response.ok) throw new Error("Could not load this profile's family details.");
       const relations = await response.json();
       const groups = document.getElementById("family-groups");
+      groups.textContent = "";
+      document.getElementById("family-empty").classList.add("hidden");
       const grouped = new Map();
       relations.forEach((relation) => {
         if (!relationLabels[relation.relation_type]) return;
@@ -167,32 +176,44 @@
       });
     }
 
-    async function initializeProfile() {
+    let refreshInProgress = false;
+
+    async function refreshProfile() {
       if (!config || !slug) {
         showError("This profile link is missing a member identifier.");
         return;
       }
-      const response = await fetch(
-        `${config.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url`,
-        { headers: { apikey: config.publishableKey } }
-      );
-      if (!response.ok) throw new Error("Could not load this profile. Please try again later.");
-      const profiles = await response.json();
-      if (!profiles.length) {
-        showError("This family profile could not be found.");
-        return;
-      }
-      renderProfile(profiles[0]);
+      if (refreshInProgress) return;
+      refreshInProgress = true;
       try {
+        const response = await fetch(
+          `${config.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url`,
+          { headers: { apikey: config.publishableKey }, cache: "no-store" }
+        );
+        if (!response.ok) throw new Error("Could not load this profile. Please try again later.");
+        const profiles = await response.json();
+        if (!profiles.length) {
+          ["home", "about", "family"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+          showError("This family profile could not be found.");
+          return;
+        }
+        renderProfile(profiles[0]);
         await loadFamily();
       } catch (error) {
-        showError(error.message || "Could not load this profile's family details.");
+        showError(error.message || "Could not load this family profile.");
+      } finally {
+        refreshInProgress = false;
       }
     }
 
-    initializeProfile().catch((error) => {
-      showError(error.message || "Could not load this family profile.");
+    refreshProfile();
+    window.addEventListener("focus", refreshProfile);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshProfile();
     });
+    window.setInterval(() => {
+      if (!document.hidden) refreshProfile();
+    }, 30000);
   </script>
 </body>
 </html>

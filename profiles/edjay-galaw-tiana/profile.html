@@ -256,10 +256,43 @@
       }
     };
 
+    const accountProfileSlugs = {
+      "angelie": "angelie",
+      "angelie-galaw-tiana": "angelie",
+      "anna": "anna",
+      "atam-david": "atam-david",
+      "cherry": "cherry",
+      "cherry-galaw-tiana": "cherry",
+      "criss": "criss",
+      "delia": "delia",
+      "edjay": "edjay",
+      "edjay-galaw-tiana": "edjay",
+      "enang-tiana": "enang-tiana",
+      "fening-tiana": "fening-tiana",
+      "gumising-tiana": "gumising-tiana",
+      "gusting-tiana": "gusting-tiana",
+      "johnfry": "johnfry",
+      "johnfry-galaw-tiana": "johnfry",
+      "klare": "klare",
+      "lamfana-tiana": "lamfana-tiana",
+      "lita-tiana": "lita-tiana",
+      "miguel-gusanan-tiana": "miguel-tiana",
+      "miguel-tiana": "miguel-tiana",
+      "myra": "myra",
+      "randy": "randy",
+      "randy-galaw-tiana": "randy",
+      "royet": "royet",
+      "rufina": "rufina"
+    };
     const slug = new URLSearchParams(window.location.search).get("person");
+    const accountProfileSlug = Object.prototype.hasOwnProperty.call(accountProfileSlugs, slug)
+      ? accountProfileSlugs[slug]
+      : null;
     const profile = profiles[slug];
 
-    if (!profile) {
+    if (accountProfileSlug) {
+      window.location.replace(`../../auth/profile.html?slug=${encodeURIComponent(accountProfileSlug)}`);
+    } else if (!profile) {
       window.location.replace("family.html");
     } else {
       const initials = profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
