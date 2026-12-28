@@ -153,19 +153,32 @@
               <h3 class="mt-4 font-bold">Your family conversations</h3>
               <p class="mt-2 text-sm leading-6 text-slate-500">Choose a family member or group, or start a new conversation.</p>
             </div>
-            <div id="thread-panel" class="hidden min-h-[60vh] min-w-0 flex-1 flex-col">
-              <div class="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                <div class="min-w-0"><h3 id="thread-title" class="truncate font-bold"></h3><p id="thread-members" class="truncate text-xs text-slate-500"></p></div>
-                <div class="flex shrink-0 gap-2">
-                  <button id="voice-call-button" type="button" class="hidden min-h-10 rounded-full px-3 text-lg font-bold text-cyan-800 hover:bg-cyan-50" aria-label="Start voice call">☎</button>
-                  <button id="video-call-button" type="button" class="hidden min-h-10 rounded-full px-3 text-lg font-bold text-cyan-800 hover:bg-cyan-50" aria-label="Start video call">▣</button>
+            <div id="thread-panel" class="hidden min-h-[60vh] min-w-0 flex-1 flex-col bg-white">
+              <div id="messenger-thread-header" class="flex min-h-16 items-center gap-2 px-2 py-2">
+                <button id="thread-back" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-3xl text-slate-700 hover:bg-slate-100" aria-label="Back to conversations">‹</button>
+                <span id="thread-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cyan-700 text-sm font-bold text-white">F</span>
+                <div class="min-w-0 flex-1">
+                  <h3 id="thread-title" class="truncate text-[15px] font-extrabold"></h3>
+                  <p id="thread-members" class="truncate text-xs text-emerald-600">Active now</p>
+                </div>
+                <div class="flex shrink-0 items-center gap-1 text-violet-600">
+                  <button id="voice-call-button" type="button" class="hidden flex h-11 w-11 items-center justify-center rounded-full text-xl font-bold hover:bg-slate-100" aria-label="Start voice call">☎</button>
+                  <button id="video-call-button" type="button" class="hidden flex h-11 w-11 items-center justify-center rounded-full text-xl font-bold hover:bg-slate-100" aria-label="Start video call">▣</button>
+                  <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full text-xl font-bold hover:bg-slate-100" aria-label="Conversation information">i</button>
                 </div>
               </div>
-              <div id="message-list" class="social-scroll flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite"></div>
-              <form id="message-form" class="flex items-end gap-2 border-t border-slate-200 p-3">
+              <div id="message-list" class="social-scroll flex-1 space-y-2 overflow-y-auto px-3 py-4" aria-live="polite"></div>
+              <form id="message-form" class="flex items-end gap-1 px-2 pb-3 pt-2">
+                <button id="message-plus" type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-3xl font-light text-violet-600" aria-label="More message options">＋</button>
                 <label for="message-body" class="sr-only">Write a message</label>
-                <textarea id="message-body" rows="1" maxlength="2000" placeholder="Write a message…" class="max-h-32 min-h-11 min-w-0 flex-1 resize-y rounded-2xl bg-slate-100 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-cyan-700"></textarea>
-                <button type="submit" class="min-h-11 rounded-full bg-cyan-800 px-4 text-sm font-bold text-white hover:bg-cyan-900">Send</button>
+                <div class="flex min-w-0 flex-1 items-end rounded-full bg-slate-100">
+                  <textarea id="message-body" rows="1" maxlength="2000" placeholder="Message" class="max-h-32 min-h-10 min-w-0 flex-1 resize-y rounded-full bg-transparent px-4 py-2.5 text-sm outline-none"></textarea>
+                  <button id="message-emoji" type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg" aria-label="Emoji">☺</button>
+                </div>
+                <button id="message-camera" type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-violet-600" aria-label="Photo">▱</button>
+                <button id="message-mic" type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-violet-600" aria-label="Voice message">●</button>
+                <button id="message-send" type="submit" class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-violet-600" aria-label="Send">➤</button>
+                <button id="message-like" type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-violet-600 text-xl" aria-label="Send thumbs up">👍</button>
               </form>
             </div>
           </section>

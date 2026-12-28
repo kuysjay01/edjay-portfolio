@@ -970,6 +970,9 @@ async function openConversation(conversation) {
   document.getElementById("thread-title").textContent = conversationName(conversation);
   const names = (conversation.memberSlugs || []).map((memberSlug) => getProfile(memberSlug).full_name);
   document.getElementById("thread-members").textContent = names.join(", ");
+  const otherSlug = (conversation.memberSlugs || []).find((memberSlug) => memberSlug !== slug);
+  const otherProfile = conversation.is_group ? null : getProfile(otherSlug);
+  document.getElementById("thread-avatar").textContent = conversation.is_group ? initials(conversation.title) : initials(otherProfile.full_name);
   document.getElementById("video-call-button").classList.toggle("hidden", conversation.is_group || names.length !== 2);
   document.getElementById("voice-call-button").classList.toggle("hidden", conversation.is_group || names.length !== 2);
   await loadMessages();
@@ -1005,11 +1008,11 @@ async function loadMessages() {
       list.append(callRow);
       return;
     }
-    const row = makeElement("div", `flex ${mine ? "justify-end" : "justify-start"}`);
-    const bubble = makeElement("article", `max-w-[88%] rounded-2xl px-3 py-2 ${mine ? "bg-cyan-800 text-white" : "bg-slate-100 text-slate-900"}`);
-    if (!mine) bubble.append(makeElement("p", "mb-1 text-xs font-bold text-cyan-900", getProfile(message.sender_profile_slug).full_name));
-    bubble.append(makeElement("p", "whitespace-pre-wrap break-words text-sm leading-5", message.body));
-    bubble.append(makeElement("p", `mt-1 text-[10px] ${mine ? "text-cyan-100" : "text-slate-500"}`, `${formatTime(message.created_at)}${message.edited_at ? " · edited" : ""}`));
+    const row = makeElement("div", `flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`);
+    if (!mine) row.append(makeAvatar(getProfile(message.sender_profile_slug), "h-7 w-7"));
+    const bubble = makeElement("article", `max-w-[78%] whitespace-pre-wrap break-words px-3 py-2 text-[15px] leading-5 ${mine ? "rounded-[18px] rounded-br-md bg-[#0084ff] text-white" : "rounded-[18px] rounded-bl-md bg-[#e4e6eb] text-slate-900"}`);
+    bubble.append(makeElement("p", "", message.body));
+    bubble.append(makeElement("p", `mt-1 text-[9px] ${mine ? "text-blue-100" : "text-slate-500"}`, `${formatTime(message.created_at)}${message.edited_at ? " · edited" : ""}`));
     if (mine) {
       const controls = makeElement("div", "mt-1 flex justify-end gap-2");
       const edit = makeElement("button", `text-xs underline ${mine ? "text-cyan-100" : "text-slate-500"}`, "Edit");
@@ -1088,6 +1091,54 @@ document.getElementById("message-form").addEventListener("submit", async (event)
   } finally {
     setBusy(button, false, "");
   }
+});
+
+function syncMessengerComposer() {
+  const hasText = document.getElementById("message-body").value.trim().length > 0;
+  document.getElementById("message-send").classList.toggle("hidden", !hasText);
+  document.getElementById("message-send").classList.toggle("flex", hasText);
+  document.getElementById("message-like").classList.toggle("hidden", hasText);
+  document.getElementById("message-like").classList.toggle("flex", !hasText);
+  document.getElementById("message-camera").classList.toggle("hidden", hasText);
+  document.getElementById("message-mic").classList.toggle("hidden", hasText);
+}
+
+document.getElementById("message-body").addEventListener("input", syncMessengerComposer);
+syncMessengerComposer();
+
+document.getElementById("message-like").addEventListener("click", async () => {
+  const conversation = state.currentConversation;
+  if (!conversation) return;
+  try {
+    const { error } = await client.from("family_messages").insert({
+      conversation_id: conversation.id,
+      sender_profile_slug: slug,
+      body: "👍"
+    });
+    if (error) throw error;
+    await loadMessages();
+    await loadConversations();
+  } catch (error) {
+    showStatus(getError(error, "Could not send the reaction."), true);
+  }
+});
+
+document.getElementById("message-emoji").addEventListener("click", () => {
+  const field = document.getElementById("message-body");
+  field.value = `${field.value}☺`;
+  field.focus();
+  syncMessengerComposer();
+});
+
+document.getElementById("message-plus").addEventListener("click", () => {
+  showStatus("Choose Emoji, Photo, or microphone below for Messenger-style actions.");
+});
+
+document.getElementById("thread-back").addEventListener("click", () => {
+  window.clearInterval(state.messagesTimer);
+  state.currentConversation = null;
+  document.getElementById("thread-panel").classList.add("hidden");
+  document.getElementById("thread-empty").classList.remove("hidden");
 });
 
 function renderGroupChoices() {
