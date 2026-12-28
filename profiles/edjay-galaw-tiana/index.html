@@ -37,6 +37,7 @@
     }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../../assets/supabase-config.js"></script>
   <script>
     tailwind.config = {
       darkMode: "class",
@@ -53,7 +54,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script type="application/ld+json">
+  <script id="person-schema" type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "Person",
@@ -138,7 +139,7 @@
     ]
   }
   </script>
-  <script type="application/ld+json">
+  <script id="webpage-schema" type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -205,16 +206,17 @@
   </header>
 
   <main id="main" class="md:ml-72 transition-[margin]">
+    <p id="profile-sync-status" class="sr-only" role="status" aria-live="polite"></p>
     <section id="home" aria-labelledby="hero-title" class="border-b border-slate-300 dark:border-slate-700">
       <div class="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
         <div class="mb-6 border-b border-slate-300 pb-3 dark:border-slate-700">
           <h1 id="hero-title" class="font-serif text-4xl font-normal tracking-tight sm:text-5xl">Edjay Galaw Tiana</h1>
-          <p class="mt-2 text-sm text-[#64748b] dark:text-[#9aa8bd]">Personal profile of Edjay Galaw Tiana</p>
+          <p id="profile-tagline" class="mt-2 text-sm text-[#64748b] dark:text-[#9aa8bd]">Personal profile of Edjay Galaw Tiana</p>
         </div>
         <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10">
           <article class="font-serif text-base leading-7 sm:text-lg">
-            <p><strong>Edjay Galaw Tiana</strong>, also known as <strong>EL2x</strong>, is a web and mobile developer currently pursuing a Bachelor of Science in Information Technology (BSIT) degree at South East Asian Institute of Technology, Inc. (SEAIT). He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat.</p>
-            <p class="mt-5">Edjay's talents include singing and coding. He has experience in web and mobile development using PHP, MySQL, JavaScript, Flutter, and Dart. He is also interested in hardware and networking.</p>
+            <p id="profile-bio" class="whitespace-pre-line"><strong>Edjay Galaw Tiana</strong>, also known as <strong>EL2x</strong>, is a web and mobile developer currently pursuing a Bachelor of Science in Information Technology (BSIT) degree at South East Asian Institute of Technology, Inc. (SEAIT). He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat.</p>
+            <p id="profile-experience" class="mt-5 whitespace-pre-line">Edjay's talents include singing and coding. He has experience in web and mobile development using PHP, MySQL, JavaScript, Flutter, and Dart. He is also interested in hardware and networking.</p>
             <nav aria-label="On this page" class="mt-7 border-y border-slate-300 py-4 dark:border-slate-700">
               <h2 class="font-display text-lg font-semibold">On this page</h2>
               <ul class="mt-2 grid gap-x-5 gap-y-1 text-base sm:grid-cols-2">
@@ -230,20 +232,22 @@
           </article>
           <aside aria-label="Edjay Galaw Tiana profile information" class="mx-auto w-full max-w-[340px] border border-slate-400 bg-slate-50 p-3 text-sm dark:border-slate-600 dark:bg-slate-900">
             <figure>
-              <img src="../../assets/profile-photo.jpg" alt="Portrait of Edjay Galaw Tiana" width="200" height="200" class="mx-auto max-h-[320px] w-full object-contain">
-              <figcaption class="mt-2 text-center text-xs text-[#64748b] dark:text-[#9aa8bd]">Edjay Galaw Tiana</figcaption>
+              <img id="profile-photo" src="../../assets/profile-photo.jpg" alt="Portrait of Edjay Galaw Tiana" width="200" height="200" class="mx-auto max-h-[320px] w-full object-contain">
+              <div id="profile-photo-fallback" class="hidden mx-auto h-52 w-52 items-center justify-center rounded-full border-4 border-cyan-500/30 bg-slate-200 font-serif text-6xl font-bold text-cyan-700 dark:bg-slate-800 dark:text-cyan-300" aria-hidden="true">E</div>
+              <figcaption id="profile-caption" class="mt-2 text-center text-xs text-[#64748b] dark:text-[#9aa8bd]">Edjay Galaw Tiana</figcaption>
             </figure>
             <dl class="mt-3 border-t border-slate-300 pt-2 dark:border-slate-700">
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Also known as</dt><dd>Edjay Tiana</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Born</dt><dd><time id="birth-date" datetime="1999-05-19">May 19, 1999</time></dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Age</dt><dd><span id="age">27</span> years old</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Birthplace</dt><dd>Barangay Eday, Columbio, Sultan Kudarat</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Course</dt><dd>Bachelor of Science in Information Technology (BSIT)</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">School</dt><dd>South East Asian Institute of Technology, Inc. (SEAIT)</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Certificate</dt><dd>NC II in Cookery</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Talents</dt><dd>Singing and coding</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Siblings</dt><dd>5</dd></div>
-              <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Parents</dt><dd>Miguel Gusanan Tiana and Elizabeth Galaw Tiana</dd></div>
+              <div id="profile-nickname-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Also known as</dt><dd id="profile-nickname">EL2x</dd></div>
+              <div id="profile-relationship-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Relationship</dt><dd id="profile-relationship">Son</dd></div>
+              <div id="profile-birth-date-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Born</dt><dd><time id="birth-date" datetime="1999-05-19">May 19, 1999</time></dd></div>
+              <div id="profile-age-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Age</dt><dd><span id="age">27</span> years old</dd></div>
+              <div id="profile-birthplace-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Birthplace</dt><dd id="profile-birthplace">Barangay Eday, Columbio, Sultan Kudarat</dd></div>
+              <div id="profile-course-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Course</dt><dd id="profile-course">Bachelor of Science in Information Technology (BSIT)</dd></div>
+              <div id="profile-school-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">School</dt><dd id="profile-school">South East Asian Institute of Technology, Inc. (SEAIT)</dd></div>
+              <div id="profile-certificate-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Certificate</dt><dd id="profile-certificate">NC II in Cookery</dd></div>
+              <div id="profile-talents-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Talents</dt><dd id="profile-talents">Singing and coding</dd></div>
+              <div id="profile-siblings-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Siblings</dt><dd id="profile-siblings">5</dd></div>
+              <div id="profile-parents-row" class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Parents</dt><dd id="profile-parents">Miguel Gusanan Tiana and Elizabeth Galaw Tiana</dd></div>
             </dl>
             <a href="connect.html" class="mt-3 inline-block text-cyan-700 underline hover:text-cyan-500 dark:text-cyan-300">Official profiles</a>
           </aside>
@@ -254,23 +258,257 @@
 
   <footer class="md:ml-72 transition-[margin] border-t border-slate-200/70 dark:border-slate-800/70">
     <div class="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-7 text-sm text-[#64748b] dark:text-[#9aa8bd] sm:flex-row sm:items-center sm:justify-between sm:px-8">
-      <p>© <span id="year">2026</span> Edjay Galaw Tiana. Built with curiosity.</p>
+      <p>© <span id="year">2026</span> <span id="footer-profile-name">Edjay Galaw Tiana</span>. Built with curiosity.</p>
     </div>
   </footer>
   <script src="../../assets/site.js?v=blaan-language-15"></script>
   <script>
-    const birthDateParts = document.getElementById("birth-date").dateTime.split("-").map(Number);
-    const birthDate = new Date(birthDateParts[0], birthDateParts[1] - 1, birthDateParts[2]);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    if (today.getMonth() < birthDate.getMonth() || (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate())) {
-      age -= 1;
-    }
-    document.getElementById("age").textContent = age;
-    const searchDescription = `Edjay Galaw Tiana (Edjay Tiana), ${age}, is studying BSIT at SEAIT. He was born on May 19, 1999, in Barangay Eday, Columbio, Sultan Kudarat, Philippines.`;
-    document.querySelector('meta[name="description"]').content = searchDescription;
-    document.querySelector('meta[property="og:description"]').content = searchDescription;
-    document.querySelector('meta[name="twitter:description"]').content = searchDescription;
+    (function () {
+      const config = window.SUPABASE_CONFIG;
+      const profileSlug = "edjay";
+      const syncStatus = document.getElementById("profile-sync-status");
+      let isRefreshing = false;
+
+      function setSyncStatus(message, isError = false) {
+        syncStatus.textContent = message;
+        syncStatus.className = isError
+          ? "mx-auto mb-4 max-w-6xl rounded-xl border border-red-500/40 bg-red-500/10 px-5 py-3 text-sm text-red-700 dark:text-red-200 sm:px-8"
+          : "sr-only";
+        syncStatus.setAttribute("role", isError ? "alert" : "status");
+      }
+
+      function setDetail(rowId, valueId, value) {
+        const row = document.getElementById(rowId);
+        const field = document.getElementById(valueId);
+        const text = String(value || "").trim();
+        field.textContent = text;
+        row.classList.toggle("hidden", !text);
+      }
+
+      function getBirthDate(value) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+        if (!match) return null;
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const date = new Date(year, month - 1, day);
+        if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+        const today = new Date();
+        let age = today.getFullYear() - year;
+        if (today.getMonth() < month - 1 || (today.getMonth() === month - 1 && today.getDate() < day)) age -= 1;
+        return { date, age, iso: match[0] };
+      }
+
+      function resolvePhotoUrl(value) {
+        const photoUrl = String(value || "").trim();
+        if (!photoUrl) return "";
+        const siteRoot = new URL("../../", window.location.href);
+        const resolved = new URL(photoUrl.replace(/^\/+/, ""), siteRoot);
+        if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
+          throw new Error("The profile photo URL must use HTTP or HTTPS.");
+        }
+        return resolved.href;
+      }
+
+      function updateMeta(selector, value) {
+        const element = document.querySelector(selector);
+        if (element) element.content = value;
+      }
+
+      function updateStructuredData(profile, photoUrl, relations) {
+        const name = profile.full_name.trim();
+        const description = [profile.bio, profile.experience].filter(Boolean).join(" ") || `Public profile of ${name}.`;
+        const nickname = String(profile.nickname || "").trim();
+        const parents = relations.filter((relation) => relation.relation_type === "parent");
+        const siblings = relations.filter((relation) => relation.relation_type === "sibling");
+        const personNode = document.getElementById("person-schema");
+        const person = JSON.parse(personNode.textContent);
+        person.name = name;
+        person.alternateName = nickname ? [nickname] : [];
+        person.description = description;
+        if (profile.birth_date) person.birthDate = profile.birth_date;
+        else delete person.birthDate;
+        if (profile.birthplace) person.birthPlace = { "@type": "Place", name: profile.birthplace };
+        else delete person.birthPlace;
+        if (profile.school) person.affiliation = { "@type": "EducationalOrganization", name: profile.school };
+        else delete person.affiliation;
+        if (profile.talents) {
+          person.knowsAbout = profile.talents.split(/,\s*|\s+and\s+/i).map((item) => item.trim()).filter(Boolean);
+        } else {
+          delete person.knowsAbout;
+        }
+        person.parent = parents.map(({ related_name }) => ({ "@type": "Person", name: related_name }));
+        person.sibling = siblings.map(({ related_name }) => ({ "@type": "Person", name: related_name }));
+        if (photoUrl) person.image = photoUrl;
+        else delete person.image;
+        personNode.textContent = JSON.stringify(person);
+
+        const webpageNode = document.getElementById("webpage-schema");
+        const webpage = JSON.parse(webpageNode.textContent);
+        webpage.name = nickname ? `${name} (${nickname})` : name;
+        if (photoUrl) {
+          const image = webpage.primaryImageOfPage || { "@type": "ImageObject" };
+          image.url = photoUrl;
+          image.contentUrl = photoUrl;
+          image.caption = `Portrait of ${name}`;
+          webpage.primaryImageOfPage = image;
+        } else {
+          delete webpage.primaryImageOfPage;
+        }
+        webpageNode.textContent = JSON.stringify(webpage);
+      }
+
+      function renderProfile(profile) {
+        const name = String(profile.full_name || "").trim();
+        if (!name) throw new Error("The Edjay account profile does not contain a name.");
+        const nickname = String(profile.nickname || "").trim();
+        const bio = [String(profile.bio || "").trim(), nickname ? `Also known as ${nickname}.` : ""].filter(Boolean).join(" ");
+        const experience = String(profile.experience || "").trim();
+        const title = nickname ? `${name} (${nickname})` : name;
+        const description = [bio, experience].filter(Boolean).join(" ") || `Public profile of ${name}.`;
+
+        document.title = title;
+        document.getElementById("hero-title").textContent = name;
+        document.getElementById("profile-tagline").textContent = `Personal profile of ${name}`;
+        document.getElementById("profile-bio").textContent = bio;
+        document.getElementById("profile-bio").classList.toggle("hidden", !bio);
+        document.getElementById("profile-experience").textContent = experience;
+        document.getElementById("profile-experience").classList.toggle("hidden", !experience);
+        document.getElementById("profile-caption").textContent = name;
+        document.getElementById("footer-profile-name").textContent = name;
+        document.getElementById("profile-photo-fallback").textContent = name.charAt(0).toUpperCase();
+
+        setDetail("profile-nickname-row", "profile-nickname", nickname);
+        setDetail("profile-relationship-row", "profile-relationship", profile.relationship);
+        setDetail("profile-birthplace-row", "profile-birthplace", profile.birthplace);
+        setDetail("profile-course-row", "profile-course", profile.course);
+        setDetail("profile-school-row", "profile-school", profile.school);
+        setDetail("profile-certificate-row", "profile-certificate", profile.certificate);
+        setDetail("profile-talents-row", "profile-talents", profile.talents);
+
+        const birth = getBirthDate(profile.birth_date);
+        const birthRow = document.getElementById("profile-birth-date-row");
+        const ageRow = document.getElementById("profile-age-row");
+        if (birth) {
+          const birthElement = document.getElementById("birth-date");
+          birthElement.dateTime = birth.iso;
+          birthElement.textContent = birth.date.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+          document.getElementById("age").textContent = String(birth.age);
+          birthRow.classList.remove("hidden");
+          ageRow.classList.remove("hidden");
+        } else {
+          birthRow.classList.add("hidden");
+          ageRow.classList.add("hidden");
+        }
+
+        const photo = document.getElementById("profile-photo");
+        const fallback = document.getElementById("profile-photo-fallback");
+        const showFallback = () => {
+          photo.classList.add("hidden");
+          fallback.classList.remove("hidden");
+          fallback.classList.add("flex");
+        };
+        const showPhoto = () => {
+          photo.classList.remove("hidden");
+          fallback.classList.add("hidden");
+          fallback.classList.remove("flex");
+        };
+        showFallback();
+        let photoUrl = "";
+        let photoWarning = "";
+        if (profile.photo_url) {
+          try {
+            photoUrl = resolvePhotoUrl(profile.photo_url);
+          } catch (error) {
+            photoWarning = error.message;
+          }
+        }
+        if (photoUrl) {
+          photo.alt = `Portrait of ${name}`;
+          photo.onload = showPhoto;
+          photo.onerror = () => {
+            showFallback();
+            setSyncStatus("The profile details are current, but the saved portrait could not be loaded.", true);
+          };
+          photo.src = photoUrl;
+          if (photo.complete && photo.naturalWidth > 0) showPhoto();
+        }
+
+        updateMeta('meta[name="author"]', name);
+        updateMeta('meta[name="description"]', description);
+        updateMeta('meta[property="og:title"]', title);
+        updateMeta('meta[property="og:description"]', description);
+        updateMeta('meta[property="og:image:alt"]', `Portrait of ${name}`);
+        updateMeta('meta[name="twitter:title"]', title);
+        updateMeta('meta[name="twitter:description"]', description);
+        if (photoUrl) {
+          updateMeta('meta[property="og:image"]', photoUrl);
+          updateMeta('meta[name="twitter:image"]', photoUrl);
+        }
+        return { name, photoUrl, photoWarning };
+      }
+
+      function renderRelations(relations, name) {
+        const parents = relations
+          .filter((relation) => relation.relation_type === "parent")
+          .map((relation) => relation.related_name);
+        const siblings = relations
+          .filter((relation) => relation.relation_type === "sibling")
+          .map((relation) => relation.related_name)
+          .filter((siblingName) => siblingName.toLowerCase() !== name.toLowerCase());
+        setDetail("profile-parents-row", "profile-parents", parents.join(", "));
+        setDetail("profile-siblings-row", "profile-siblings", String(siblings.length + 1));
+        return { parents, siblings };
+      }
+
+      async function fetchRows(url, resourceName) {
+        const response = await fetch(url, {
+          headers: { apikey: config.publishableKey },
+          cache: "no-store"
+        });
+        if (!response.ok) throw new Error(`${resourceName} request failed (HTTP ${response.status}).`);
+        const rows = await response.json();
+        if (!Array.isArray(rows)) throw new Error(`${resourceName} returned an invalid response.`);
+        return rows;
+      }
+
+      async function refreshAccountData() {
+        if (isRefreshing) return;
+        isRefreshing = true;
+        try {
+          if (!config || !config.url || !config.publishableKey) throw new Error("The family profile service is not configured.");
+          setSyncStatus("Loading the latest family account information.");
+          const profileUrl = `${config.url}/rest/v1/profiles?slug=eq.${profileSlug}&select=slug,full_name,nickname,relationship,birth_date,birthplace,school,course,certificate,talents,experience,bio,photo_url`;
+          const profiles = await fetchRows(profileUrl, "Profile");
+          if (!profiles.length) throw new Error("The Edjay account profile could not be found.");
+          const profile = profiles[0];
+          const renderedProfile = renderProfile(profile);
+          const relationsUrl = `${config.url}/rest/v1/profile_relations?profile_slug=eq.${profileSlug}&select=related_name,relation_type&order=relation_type,related_name`;
+          try {
+            const relations = await fetchRows(relationsUrl, "Family relationships");
+            renderRelations(relations, renderedProfile.name);
+            updateStructuredData(profile, renderedProfile.photoUrl, relations);
+            setSyncStatus(renderedProfile.photoWarning || "Profile is synchronized with the family account.", Boolean(renderedProfile.photoWarning));
+          } catch (error) {
+            updateStructuredData(profile, renderedProfile.photoUrl, []);
+            setSyncStatus(`Profile updated, but family relationships could not be refreshed: ${error.message}`, true);
+          }
+        } catch (error) {
+          setSyncStatus(`Could not refresh the public profile: ${error.message}`, true);
+        } finally {
+          isRefreshing = false;
+        }
+      }
+
+      void refreshAccountData();
+      window.addEventListener("focus", refreshAccountData);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) refreshAccountData();
+      });
+      window.setInterval(() => {
+        if (!document.hidden) refreshAccountData();
+      }, 30000);
+    })();
   </script>
 </body>
 </html>
