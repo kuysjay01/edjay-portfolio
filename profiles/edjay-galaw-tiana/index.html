@@ -358,11 +358,34 @@
         webpageNode.textContent = JSON.stringify(webpage);
       }
 
+      function renderBiography(element, text, name, nickname) {
+        const nameStart = text.indexOf(name);
+        if (nameStart < 0) {
+          element.textContent = text;
+          return;
+        }
+        const nameEnd = nameStart + name.length;
+        const nicknameStart = nickname ? text.indexOf(nickname, nameEnd) : -1;
+        element.replaceChildren();
+        if (nameStart > 0) element.append(document.createTextNode(text.slice(0, nameStart)));
+        const nameElement = document.createElement("strong");
+        nameElement.textContent = name;
+        element.append(nameElement);
+        if (nicknameStart >= nameEnd) {
+          element.append(document.createTextNode(text.slice(nameEnd, nicknameStart)));
+          const nicknameElement = document.createElement("strong");
+          nicknameElement.textContent = nickname;
+          element.append(nicknameElement, document.createTextNode(text.slice(nicknameStart + nickname.length)));
+        } else {
+          element.append(document.createTextNode(text.slice(nameEnd)));
+        }
+      }
+
       function renderProfile(profile) {
         const name = String(profile.full_name || "").trim();
         if (!name) throw new Error("The Edjay account profile does not contain a name.");
         const nickname = String(profile.nickname || "").trim();
-        const bio = [String(profile.bio || "").trim(), nickname ? `Also known as ${nickname}.` : ""].filter(Boolean).join(" ");
+        const bio = String(profile.bio || "").trim();
         const experience = String(profile.experience || "").trim();
         const title = nickname ? `${name} (${nickname})` : name;
         const description = [bio, experience].filter(Boolean).join(" ") || `Public profile of ${name}.`;
@@ -370,8 +393,9 @@
         document.title = title;
         document.getElementById("hero-title").textContent = name;
         document.getElementById("profile-tagline").textContent = `Personal profile of ${name}`;
-        document.getElementById("profile-bio").textContent = bio;
-        document.getElementById("profile-bio").classList.toggle("hidden", !bio);
+        const bioElement = document.getElementById("profile-bio");
+        renderBiography(bioElement, bio, name, nickname);
+        bioElement.classList.toggle("hidden", !bio);
         document.getElementById("profile-experience").textContent = experience;
         document.getElementById("profile-experience").classList.toggle("hidden", !experience);
         document.getElementById("profile-caption").textContent = name;
