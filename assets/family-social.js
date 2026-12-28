@@ -75,7 +75,7 @@ function makeAvatar(profile, size = "h-11 w-11") {
   const avatar = makeElement("span", `${size} relative inline-flex shrink-0 items-center justify-center rounded-full bg-cyan-800 font-bold text-white`);
   if (profile?.photo_url) {
     const image = makeElement("img", `${size} absolute inset-0 rounded-full object-cover`);
-    image.src = profile.photo_url;
+    image.src = familyAssetUrl(profile.photo_url);
     image.alt = "";
     image.onerror = () => image.remove();
     avatar.append(image);
@@ -103,6 +103,16 @@ function formatRelativeTime(value) {
 
 function getProfile(profileSlug) {
   return state.profileBySlug.get(profileSlug) || { slug: profileSlug, full_name: profileSlug.replaceAll("-", " ") };
+}
+
+function familyAssetUrl(assetUrl) {
+  if (!assetUrl) return "";
+  if (/^https?:\/\//i.test(assetUrl)) return assetUrl;
+  const cleanPath = String(assetUrl).replace(/^(?:\.{1,2}\/)+/, "").replace(/^\/+/, "");
+  const repoPath = cleanPath.startsWith("auth/")
+    ? cleanPath.slice("auth/".length)
+    : cleanPath;
+  return new URL(repoPath, new URL("../", window.location.href)).href;
 }
 
 function getError(error, fallback) {
@@ -191,7 +201,7 @@ function updateTopProfile() {
         ? document.getElementById("sidebar-initial")
         : document.getElementById("composer-initial");
     if (profile.photo_url) {
-      image.src = profile.photo_url;
+      image.src = familyAssetUrl(profile.photo_url);
       image.alt = `${name}'s profile picture`;
       image.classList.remove("hidden");
       fallback.classList.add("hidden");
@@ -648,7 +658,7 @@ async function showStory(story) {
   document.getElementById("story-viewer-initial").textContent = initials(profile.full_name);
   const photo = document.getElementById("story-viewer-photo");
   if (profile.photo_url) {
-    photo.src = profile.photo_url;
+    photo.src = familyAssetUrl(profile.photo_url);
     photo.classList.remove("hidden");
   } else {
     photo.classList.add("hidden");
