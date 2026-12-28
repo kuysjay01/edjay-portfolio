@@ -241,6 +241,11 @@
     <button type="button" data-view="live" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">◉</span>Live</button>
   </nav>
 
+  <div id="voice-recording-overlay" class="pointer-events-none fixed inset-x-3 bottom-24 z-[70] hidden items-center justify-between gap-3 rounded-full bg-slate-950 px-4 py-3 text-white shadow-2xl" role="status" aria-live="polite">
+    <div class="flex items-center gap-3"><span class="h-3 w-3 animate-pulse rounded-full bg-red-500"></span><span class="font-semibold">Recording</span><time id="voice-recording-time" class="font-mono tabular-nums">0:00</time></div>
+    <span class="text-xs text-slate-300">Release to send</span>
+  </div>
+
   <dialog id="story-dialog" class="w-[min(92vw,32rem)] rounded-2xl border border-slate-200 p-0 shadow-2xl">
     <form id="story-form" class="p-5">
       <div class="flex items-center justify-between"><h2 class="text-lg font-extrabold">Share a family story</h2><button type="button" data-close-dialog="story-dialog" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xl" aria-label="Close">×</button></div>

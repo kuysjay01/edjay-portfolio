@@ -1238,39 +1238,90 @@ document.getElementById("message-file-input").addEventListener("change", (event)
 });
 document.getElementById("message-camera").addEventListener("click", () => document.getElementById("message-gallery-input").click());
 
-document.getElementById("message-mic").addEventListener("click", async (event) => {
-  if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
-    state.mediaRecorder.stop();
-    event.currentTarget.textContent = "●";
-    return;
-  }
+const micButton = document.getElementById("message-mic");
+const voiceOverlay = document.getElementById("voice-recording-overlay");
+const voiceTime = document.getElementById("voice-recording-time");
+let voicePressTimer = 0;
+let voiceStartedAt = 0;
+let voiceTimer = 0;
+let voiceStream = null;
+let voiceShouldSend = false;
+
+function updateVoiceRecordingTime() {
+  const seconds = Math.max(0, Math.floor((Date.now() - voiceStartedAt) / 1000));
+  voiceTime.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+async function startVoiceRecording() {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     showStatus("Voice recording is not supported by this browser.", true);
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") return;
+    voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     state.recordedChunks = [];
-    const recorder = new MediaRecorder(stream);
+    const recorder = new MediaRecorder(voiceStream);
     state.mediaRecorder = recorder;
     recorder.ondataavailable = (dataEvent) => {
       if (dataEvent.data.size) state.recordedChunks.push(dataEvent.data);
     };
     recorder.onstop = async () => {
-      stream.getTracks().forEach((track) => track.stop());
+      voiceStream?.getTracks().forEach((track) => track.stop());
+      voiceStream = null;
       const mimeType = recorder.mimeType || "audio/webm";
       const blob = new Blob(state.recordedChunks, { type: mimeType });
       const extension = mimeType.includes("ogg") ? "ogg" : "webm";
-      await sendMessageAttachment(new File([blob], `voice-message.${extension}`, { type: mimeType }), "audio");
+      if (voiceShouldSend && blob.size) {
+        await sendMessageAttachment(new File([blob], `voice-message.${extension}`, { type: mimeType }), "audio");
+      }
       state.mediaRecorder = null;
+      voiceShouldSend = false;
     };
     recorder.start();
-    event.currentTarget.textContent = "■";
-    showStatus("Recording voice message… tap the mic again to send.");
+    voiceShouldSend = false;
+    voiceStartedAt = Date.now();
+    updateVoiceRecordingTime();
+    voiceOverlay.classList.remove("hidden");
+    voiceOverlay.classList.add("flex");
+    micButton.classList.add("scale-110", "bg-violet-100");
+    window.clearInterval(voiceTimer);
+    voiceTimer = window.setInterval(updateVoiceRecordingTime, 250);
   } catch (error) {
     showStatus(getError(error, "Could not start voice recording."), true);
   }
+}
+
+function stopVoiceRecording(send) {
+  window.clearTimeout(voicePressTimer);
+  window.clearInterval(voiceTimer);
+  voiceOverlay.classList.add("hidden");
+  voiceOverlay.classList.remove("flex");
+  micButton.classList.remove("scale-110", "bg-violet-100");
+  if (!state.mediaRecorder || state.mediaRecorder.state === "inactive") {
+    voiceStream?.getTracks().forEach((track) => track.stop());
+    voiceStream = null;
+    return;
+  }
+  voiceShouldSend = send;
+  if (state.mediaRecorder.state !== "inactive") state.mediaRecorder.stop();
+}
+
+micButton.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  micButton.setPointerCapture?.(event.pointerId);
+  voicePressTimer = window.setTimeout(startVoiceRecording, 180);
 });
+micButton.addEventListener("pointerup", () => {
+  if (!state.mediaRecorder || state.mediaRecorder.state === "inactive") {
+    window.clearTimeout(voicePressTimer);
+    showStatus("Hold the microphone button, then release to send.", true);
+    return;
+  }
+  stopVoiceRecording(true);
+});
+micButton.addEventListener("pointercancel", () => stopVoiceRecording(false));
+micButton.addEventListener("contextmenu", (event) => event.preventDefault());
 
 function syncMessengerComposer() {
   const hasText = document.getElementById("message-body").value.trim().length > 0;
