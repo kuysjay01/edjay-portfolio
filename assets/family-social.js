@@ -35,6 +35,7 @@ const state = {
   presenceChannel: null,
   feedTimer: 0,
   incomingTimer: 0,
+  notesBySlug: new Map(),
   seenCalls: new Set(),
   pendingCall: null,
   call: null,
@@ -309,9 +310,27 @@ function renderMessengerActiveStrip() {
   strip.querySelectorAll("[data-messenger-profile]").forEach((element) => element.remove());
   state.profiles.filter((profile) => profile.slug !== slug).slice(0, 8).forEach((profile) => {
     const story = state.storyBySlug.get(profile.slug);
+    const note = state.notesBySlug.get(profile.slug);
     const item = makeElement("button", "flex w-16 shrink-0 flex-col items-center gap-1", "");
     item.type = "button";
     item.dataset.messengerProfile = "true";
+    if (note) {
+      const noteBubble = makeElement("span", "absolute -top-7 left-1/2 z-20 max-w-20 -translate-x-1/2 truncate rounded-xl bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 shadow");
+      noteBubble.textContent = note.body;
+      noteBubble.title = note.body;
+      noteBubble.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        await openDirectConversation(profile.slug);
+        window.setTimeout(() => {
+          const field = document.getElementById("message-body");
+          field.value = `Replying to ${profile.full_name}: ${note.body}\n`;
+          field.focus();
+          syncMessengerComposer();
+        }, 100);
+      });
+      item.classList.add("relative", "pt-7");
+      item.append(noteBubble);
+    }
     const avatarWrap = makeElement("span", "relative");
     const avatar = makeAvatar(profile, "h-16 w-16");
     avatar.classList.add(story ? "ring-2" : "ring-1", "ring-blue-500", "ring-offset-2");
@@ -320,7 +339,7 @@ function renderMessengerActiveStrip() {
       avatarWrap.append(makeElement("span", "presence-dot absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500"));
     }
     item.append(avatarWrap);
-    item.append(makeElement("span", "w-full truncate text-xs font-semibold", story?.body ? story.body : profile.full_name.split(/\s+/)[0]));
+    item.append(makeElement("span", "w-full truncate text-xs font-semibold", profile.full_name.split(/\s+/)[0]));
     item.addEventListener("click", () => openDirectConversation(profile.slug).catch((error) => showStatus(getError(error, "Could not open conversation."), true)));
     strip.append(item);
   });
@@ -677,6 +696,17 @@ async function loadStories() {
   renderMessengerActiveStrip();
 }
 
+async function loadNotes() {
+  const { data, error } = await client
+    .from("family_notes")
+    .select("profile_slug,body,created_at,expires_at")
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  state.notesBySlug = new Map((data || []).map((note) => [note.profile_slug, note]));
+  renderMessengerActiveStrip();
+}
+
 function renderStories(stories) {
   const list = document.getElementById("stories-list");
   list.replaceChildren();
@@ -697,6 +727,13 @@ function renderStories(stories) {
     card.setAttribute("aria-label", `View ${profile.full_name}'s story`);
     if (story.media_path) {
       signMedia(story.media_path).then((url) => {
+        if (story.media_type === "audio") {
+          const audio = makeElement("audio", "absolute inset-x-3 bottom-12 w-[calc(100%-1.5rem)]");
+          audio.src = url;
+          audio.controls = true;
+          card.prepend(audio);
+          return;
+        }
         const image = makeElement("img", "absolute inset-0 h-full w-full object-cover opacity-70");
         image.src = url;
         image.alt = "";
@@ -739,6 +776,12 @@ async function showStory(story) {
       if (story.media_type === "video") {
         media.controls = true;
         media.playsInline = true;
+      } else if (story.media_type === "audio") {
+        const audio = makeElement("audio", "max-h-[65vh] w-full");
+        audio.src = url;
+        audio.controls = true;
+        mediaBox.append(audio);
+        return;
       } else {
         media.alt = `${profile.full_name}'s story`;
       }
@@ -2249,11 +2292,9 @@ document.getElementById("note-share")?.addEventListener("click", async () => {
   }
   const createdAt = new Date();
   try {
-    const { error } = await client.from("family_stories").upsert({
+    const { error } = await client.from("family_notes").upsert({
       profile_slug: slug,
       body,
-      media_path: null,
-      media_type: null,
       created_at: createdAt.toISOString(),
       expires_at: new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString()
     }, { onConflict: "profile_slug" });
@@ -2261,7 +2302,7 @@ document.getElementById("note-share")?.addEventListener("click", async () => {
     document.getElementById("note-body").value = "";
     status.classList.add("hidden");
     closeDialog("note-dialog");
-    await loadStories();
+    await loadNotes();
     showStatus("Your family note was shared.");
   } catch (error) {
     status.textContent = getError(error, "Could not share the note.");
@@ -2294,13 +2335,14 @@ async function initializeFamilyHome() {
     showStatus("Connecting to your family…");
     await loadProfiles();
     subscribePresence();
-    await Promise.all([loadFeed(), loadStories(), loadConversations(), loadLiveSessions()]);
+    await Promise.all([loadFeed(), loadStories(), loadNotes(), loadConversations(), loadLiveSessions()]);
     hideStatus();
     window.clearInterval(state.feedTimer);
     state.feedTimer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadFeed().catch((error) => showStatus(getError(error, "Could not refresh the family feed."), true));
         loadStories().catch((error) => showStatus(getError(error, "Could not refresh family stories."), true));
+        loadNotes().catch((error) => showStatus(getError(error, "Could not refresh family notes."), true));
         loadConversations().catch((error) => showStatus(getError(error, "Could not refresh conversations."), true));
         loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not refresh live sessions."), true));
       }

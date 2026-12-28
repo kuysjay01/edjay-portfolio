@@ -63,7 +63,7 @@ create table if not exists public.family_stories (
   profile_slug text primary key references public.family_profiles(slug) on delete cascade,
   body text not null default '',
   media_path text,
-  media_type text check (media_type in ('image', 'video')),
+  media_type text check (media_type in ('image', 'video', 'audio')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '24 hours'),
   constraint family_stories_content_check check (
@@ -86,6 +86,32 @@ create table if not exists public.family_post_reactions (
   created_at timestamptz not null default now(),
   primary key (post_id, profile_slug)
 );
+
+create table if not exists public.family_notes (
+  profile_slug text primary key references public.family_profiles(slug) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 300),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '24 hours')
+);
+
+do $$
+begin
+  alter table public.family_stories
+    drop constraint if exists family_stories_media_type_check;
+  alter table public.family_stories
+    add constraint family_stories_media_type_check
+    check (media_type in ('image', 'video', 'audio'));
+exception
+  when undefined_table then
+    null;
+end;
+$$;
+
+alter table public.family_notes
+  add column if not exists expires_at timestamptz not null default (now() + interval '24 hours');
+
+create index if not exists family_notes_expiry_idx
+  on public.family_notes (expires_at);
 
 create table if not exists public.family_conversations (
   id uuid primary key default gen_random_uuid(),
@@ -305,6 +331,7 @@ create index if not exists family_live_sessions_status_created_idx
 
 alter table public.family_posts enable row level security;
 alter table public.family_stories enable row level security;
+alter table public.family_notes enable row level security;
 alter table public.family_post_reactions enable row level security;
 alter table public.family_conversations enable row level security;
 alter table public.family_conversation_members enable row level security;
@@ -315,6 +342,7 @@ alter table public.family_live_sessions enable row level security;
 revoke all on table
   public.family_posts,
   public.family_stories,
+  public.family_notes,
   public.family_post_reactions,
   public.family_conversations,
   public.family_conversation_members,
@@ -325,6 +353,7 @@ from public, anon, authenticated;
 
 grant select, insert, update, delete on table public.family_posts to authenticated;
 grant select, insert, update, delete on table public.family_stories to authenticated;
+grant select, insert, update, delete on table public.family_notes to authenticated;
 grant select, insert, delete on table public.family_post_reactions to authenticated;
 grant select, insert, update, delete on table public.family_conversations to authenticated;
 grant select, insert, delete on table public.family_conversation_members to authenticated;
@@ -396,6 +425,36 @@ with check (
 drop policy if exists "Members delete own story" on public.family_stories;
 create policy "Members delete own story"
 on public.family_stories for delete to authenticated
+using (profile_slug = public.family_social_current_slug());
+
+drop policy if exists "Family members read current notes" on public.family_notes;
+create policy "Family members read current notes"
+on public.family_notes for select to authenticated
+using (
+  public.family_social_current_slug() is not null
+  and expires_at > now()
+);
+
+drop policy if exists "Members create own note" on public.family_notes;
+create policy "Members create own note"
+on public.family_notes for insert to authenticated
+with check (
+  profile_slug = public.family_social_current_slug()
+  and public.family_social_profile_is_active(profile_slug)
+);
+
+drop policy if exists "Members update own note" on public.family_notes;
+create policy "Members update own note"
+on public.family_notes for update to authenticated
+using (profile_slug = public.family_social_current_slug())
+with check (
+  profile_slug = public.family_social_current_slug()
+  and expires_at > now()
+);
+
+drop policy if exists "Members delete own note" on public.family_notes;
+create policy "Members delete own note"
+on public.family_notes for delete to authenticated
 using (profile_slug = public.family_social_current_slug());
 
 drop policy if exists "Family members read post reactions" on public.family_post_reactions;
@@ -592,6 +651,7 @@ values (
     'image/webp',
     'video/mp4',
     'video/webm',
+    'audio/mpeg',
     'audio/webm',
     'audio/ogg',
     'application/pdf',
