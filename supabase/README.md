@@ -8,7 +8,7 @@
 6. Link the Auth users to family profiles by matching the Super Admin email or each member's `<slug>.fanyawan-davi-fam@gmail.com` address to `auth.users.email`.
 7. Keep `role = 'super_admin'` only on the Super Admin profile.
 8. Run `account-management-migration.sql` to enable reversible account disabling and the audit history.
-9. Create a Storage bucket named `profile-photos` and allow public read access.
+9. Run `profile-photo-storage-migration.sql` to create the public photo bucket and owner-only upload/delete policies.
 
 Use the Supabase **Project URL** and **publishable/anon key** in the static website.
 Never commit or expose the `service_role` key or Facebook App Secret.
@@ -35,6 +35,8 @@ The audit history starts when `account-management-migration.sql` is applied. It 
 Family data uses `public.family_profiles` and `public.family_profile_relations` so it remains separate from other applications' `public.profiles` table in the shared Supabase project.
 
 The repository's public site uses a publishable key only. Do not add account-creation or Auth-user deletion endpoints to the static pages; provision Auth users in the Supabase Dashboard and link them to their profile records there or through the SQL Editor.
+
+Family members can upload or replace their own JPG, PNG, or WebP profile picture (maximum 5 MB) from **My Profile**. Photos are publicly viewable on profiles; storage uploads and deletion are restricted to the active member's own profile folder. Super Admin accounts do not use the member photo uploader.
 
 Recommended auth model:
 - Email or password sign-in for each profile
