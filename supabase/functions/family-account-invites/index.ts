@@ -64,6 +64,123 @@ async function hasFamilyRelation(admin: SupabaseClient, firstSlug: string, secon
   return false;
 }
 
+function normalizeName(name: string) {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function profileSlugBase(name: string) {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+  return slug || "family-member";
+}
+
+async function resolveRelativeProfile(
+  admin: SupabaseClient,
+  creator: FamilyProfile,
+  relationIdValue: unknown
+): Promise<string> {
+  const relationId = typeof relationIdValue === "string" ? relationIdValue : "";
+  if (!/^[1-9]\d{0,18}$/.test(relationId)) {
+    throw new RequestError("Choose a valid family member.", 400);
+  }
+
+  const { data: relation, error: relationError } = await admin
+    .from("family_profile_relations")
+    .select("id,related_slug,related_name")
+    .eq("id", relationId)
+    .eq("profile_slug", creator.slug)
+    .maybeSingle();
+  if (relationError) throw new Error("Could not load the selected family member.");
+  if (!relation) throw new RequestError("This family member is no longer linked to your profile.", 404);
+  if (relation.related_slug) return relation.related_slug;
+  if (normalizeName(relation.related_name) === normalizeName(creator.full_name)) {
+    throw new RequestError("You cannot create another account for your own profile.", 400);
+  }
+
+  const { data: profiles, error: profilesError } = await admin
+    .from("family_profiles")
+    .select("slug,full_name,role,account_status,auth_user_id")
+    .eq("role", "member")
+    .limit(1000);
+  if (profilesError) throw new Error("Could not find the relative's profile.");
+  const matches = (profiles || []).filter((profile) => normalizeName(profile.full_name) === normalizeName(relation.related_name));
+  if (matches.length > 1) {
+    throw new RequestError("More than one profile has this name. Ask the Super Admin to link the correct profile.", 409);
+  }
+
+  let target = matches[0] as FamilyProfile | undefined;
+  if (!target) {
+    const baseSlug = profileSlugBase(relation.related_name);
+    for (let attempt = 1; attempt <= 1000; attempt += 1) {
+      const suffix = attempt === 1 ? "" : `-${attempt}`;
+      const candidateSlug = `${baseSlug.slice(0, 80 - suffix.length).replace(/-+$/g, "")}${suffix}`;
+      const { data: createdProfile, error: createProfileError } = await admin
+        .from("family_profiles")
+        .insert({
+          slug: candidateSlug,
+          full_name: relation.related_name.trim(),
+          role: "member"
+        })
+        .select("slug,full_name,role,account_status,auth_user_id")
+        .maybeSingle();
+      if (!createProfileError) {
+        target = createdProfile as FamilyProfile;
+        break;
+      }
+      if (createProfileError.code !== "23505") {
+        throw new Error("Could not create the relative's profile.");
+      }
+
+      const { data: slugCollision, error: collisionError } = await admin
+        .from("family_profiles")
+        .select("slug,full_name,role,account_status,auth_user_id")
+        .eq("slug", candidateSlug)
+        .maybeSingle();
+      if (collisionError) throw new Error("Could not check the relative's profile URL.");
+      if (slugCollision && normalizeName(slugCollision.full_name) === normalizeName(relation.related_name)) {
+        target = slugCollision as FamilyProfile;
+        break;
+      }
+    }
+    if (!target) throw new Error("Could not generate a unique profile URL for this relative.");
+  }
+
+  if (target.slug === creator.slug) {
+    throw new RequestError("You cannot create another account for your own profile.", 400);
+  }
+
+  const { data: linkedRelation, error: linkError } = await admin
+    .from("family_profile_relations")
+    .update({ related_slug: target.slug })
+    .eq("id", relation.id)
+    .eq("profile_slug", creator.slug)
+    .is("related_slug", null)
+    .select("id")
+    .maybeSingle();
+  if (linkError) throw new Error("Could not link the family member to their profile.");
+  if (!linkedRelation) {
+    const { data: currentRelation, error: reloadError } = await admin
+      .from("family_profile_relations")
+      .select("related_slug")
+      .eq("id", relation.id)
+      .eq("profile_slug", creator.slug)
+      .maybeSingle();
+    if (reloadError) throw new Error("Could not verify the family member's profile link.");
+    if (!currentRelation?.related_slug) {
+      throw new RequestError("This family member's profile changed. Please try again.", 409);
+    }
+    return currentRelation.related_slug;
+  }
+
+  return target.slug;
+}
+
 async function logActivity(
   admin: SupabaseClient,
   actorUserId: string,
@@ -82,11 +199,6 @@ async function logActivity(
 }
 
 async function handleCreate(admin: SupabaseClient, user: User, creator: FamilyProfile, body: Record<string, unknown>) {
-  const targetSlug = typeof body.target_slug === "string" ? body.target_slug.trim() : "";
-  if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(targetSlug)) {
-    throw new RequestError("Choose an existing family profile.", 400);
-  }
-
   const { data: creatorInvite, error: creatorInviteError } = await admin
     .from("family_account_invites")
     .select("status,must_change_password")
@@ -99,11 +211,20 @@ async function handleCreate(admin: SupabaseClient, user: User, creator: FamilyPr
   if (creator.role !== "member") {
     throw new RequestError("Only a family member can create a relative's account.", 403);
   }
+  let targetSlug: string;
+  if (body.relation_id !== undefined) {
+    targetSlug = await resolveRelativeProfile(admin, creator, body.relation_id);
+  } else {
+    targetSlug = typeof body.target_slug === "string" ? body.target_slug.trim() : "";
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(targetSlug)) {
+      throw new RequestError("Choose a valid family member.", 400);
+    }
+    if (!(await hasFamilyRelation(admin, creator.slug, targetSlug))) {
+      throw new RequestError("Only a relative linked to your family profile can receive an account.", 403);
+    }
+  }
   if (targetSlug === creator.slug) {
     throw new RequestError("You cannot create another account for your own profile.", 400);
-  }
-  if (!(await hasFamilyRelation(admin, creator.slug, targetSlug))) {
-    throw new RequestError("Only a relative linked to your family profile can receive an account.", 403);
   }
 
   const { data: target, error: targetError } = await admin

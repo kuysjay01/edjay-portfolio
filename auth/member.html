@@ -162,7 +162,7 @@
     </section>
     <section id="family" class="dashboard-card scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
       <h2 class="font-serif text-2xl">My Family</h2>
-      <form id="relation-form" class="mt-5 grid gap-3 lg:grid-cols-[180px_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <form id="relation-form" class="mt-5 grid gap-3 lg:grid-cols-[180px_minmax(0,1fr)_auto]">
         <select id="relation-type" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
           <option value="parent">Parent</option>
           <option value="sibling">Sibling</option>
@@ -170,12 +170,11 @@
           <option value="child">Child</option>
         </select>
         <input id="relation-name" required placeholder="Person name" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
-        <input id="relation-slug" placeholder="Profile slug (optional)" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
         <button type="submit" class="rounded-lg bg-cyan-500 px-4 py-2 font-bold text-slate-950">Add</button>
       </form>
       <section id="family-account-access" class="mt-5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-5">
         <h3 class="font-display text-xl font-semibold">Create a family account</h3>
-        <p class="mt-2 text-sm leading-6 text-slate-300">Create a login only for an existing relative profile linked below. Share the temporary password privately. The relative must change it, then you approve their first access.</p>
+        <p class="mt-2 text-sm leading-6 text-slate-300">Add a relative by name and relationship. Select Create Account beside their name to create their profile and login. Share the temporary password privately; they must change it before you approve their first access.</p>
         <div id="account-invite-result" class="mt-4 hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-4" role="status" aria-live="polite">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -464,6 +463,16 @@
       const response = await authenticatedFetch(url);
       if (!response.ok) throw new Error(await getResponseError(response, "Could not load family members."));
       const relations = await response.json();
+      const [profilesResponse, invitesResponse] = await Promise.all([
+        authenticatedFetch(`${config.url}/rest/v1/family_profiles?select=slug,full_name,auth_user_id,role,account_status&role=eq.member`),
+        authenticatedFetch(`${config.url}/rest/v1/family_account_invites?creator_profile_slug=eq.${encodeURIComponent(slug)}&select=profile_slug,status`)
+      ]);
+      if (!profilesResponse.ok) throw new Error(await getResponseError(profilesResponse, "Could not verify family account profiles."));
+      if (!invitesResponse.ok) throw new Error(await getResponseError(invitesResponse, "Could not verify family account invitations."));
+      const profiles = await profilesResponse.json();
+      const invites = await invitesResponse.json();
+      const profilesBySlug = new Map(profiles.map((profile) => [profile.slug, profile]));
+      const invitesBySlug = new Map(invites.map((invite) => [invite.profile_slug, invite]));
       const lists = {
         parent: document.getElementById("parents-list"),
         sibling: document.getElementById("siblings-list"),
@@ -478,18 +487,19 @@
         item.className = "flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700 p-4";
         item.innerHTML = `<div class="min-w-0 flex-1"></div><div class="flex flex-wrap gap-2"></div>`;
         const name = item.querySelector("div");
+        const matchingProfiles = profiles.filter((profile) =>
+          profile.full_name.trim().replace(/\s+/g, " ").toLowerCase() ===
+          relation.related_name.trim().replace(/\s+/g, " ").toLowerCase()
+        );
+        const targetProfile = relation.related_slug
+          ? profilesBySlug.get(relation.related_slug)
+          : matchingProfiles.length === 1 ? matchingProfiles[0] : null;
         if (relation.related_slug) {
           const link = document.createElement("a");
           link.className = "font-bold text-cyan-300 hover:underline";
           link.href = `profile.html?slug=${encodeURIComponent(relation.related_slug)}`;
           link.textContent = relation.related_name;
           name.append(link);
-          const inviteButton = document.createElement("button");
-          inviteButton.type = "button";
-          inviteButton.className = "min-h-11 rounded-lg border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/10";
-          inviteButton.textContent = "Create login";
-          inviteButton.addEventListener("click", () => createFamilyAccount(relation, inviteButton));
-          item.querySelector("div.flex").append(inviteButton);
         } else {
           const label = document.createElement("p");
           label.className = "font-bold";
@@ -497,6 +507,30 @@
           name.append(label);
         }
         const actions = item.querySelector("div.flex");
+        const invite = targetProfile ? invitesBySlug.get(targetProfile.slug) : null;
+        if (invite) {
+          const accountStatus = document.createElement("span");
+          accountStatus.className = "rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300";
+          accountStatus.textContent = invite.status === "approved" ? "Account ready" : "Setup in progress";
+          actions.append(accountStatus);
+        } else if (targetProfile?.auth_user_id) {
+          const accountStatus = document.createElement("span");
+          accountStatus.className = "rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300";
+          accountStatus.textContent = "Account already linked";
+          actions.append(accountStatus);
+        } else if (matchingProfiles.length <= 1) {
+          const inviteButton = document.createElement("button");
+          inviteButton.type = "button";
+          inviteButton.className = "min-h-11 rounded-lg border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/10";
+          inviteButton.textContent = "Create Account";
+          inviteButton.addEventListener("click", () => createFamilyAccount(relation, inviteButton));
+          actions.append(inviteButton);
+        } else {
+          const accountStatus = document.createElement("span");
+          accountStatus.className = "rounded-lg border border-amber-500/40 px-3 py-2 text-sm text-amber-200";
+          accountStatus.textContent = "Profile needs review";
+          actions.append(accountStatus);
+        }
         const removeButton = document.createElement("button");
         removeButton.type = "button";
         removeButton.className = "min-h-11 rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-200";
@@ -536,21 +570,32 @@
     }
 
     async function createFamilyAccount(relation, button) {
-      if (!relation.related_slug) return;
       button.disabled = true;
+      let accountCreated = false;
       showStatus(`Creating a login for ${relation.related_name}...`);
       try {
-        const result = await callFamilyAccountFunction({ action: "create", target_slug: relation.related_slug });
+        const result = await callFamilyAccountFunction({ action: "create", relation_id: String(relation.id) });
         document.getElementById("account-invite-username").textContent = result.login_username;
         document.getElementById("account-invite-name").textContent = result.profile_name;
         document.getElementById("account-invite-password").textContent = result.temporary_password;
         document.getElementById("account-invite-result").classList.remove("hidden");
         document.getElementById("family-account-access").scrollIntoView({ behavior: "smooth", block: "center" });
+        accountCreated = true;
+        button.textContent = "Setup in progress";
+        relation.related_slug = result.profile_slug;
+        const nameContainer = button.closest("article")?.querySelector("div.min-w-0");
+        if (nameContainer) {
+          const profileLink = document.createElement("a");
+          profileLink.className = "font-bold text-cyan-300 hover:underline";
+          profileLink.href = `profile.html?slug=${encodeURIComponent(result.profile_slug)}`;
+          profileLink.textContent = relation.related_name;
+          nameContainer.replaceChildren(profileLink);
+        }
         showStatus(`A login was created for ${result.profile_name}. Share the temporary password privately.`);
       } catch (error) {
         showStatus(error.message || `Could not create a login for ${relation.related_name}.`, true);
       } finally {
-        button.disabled = false;
+        button.disabled = accountCreated;
       }
     }
 
@@ -680,7 +725,7 @@
           headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
           body: JSON.stringify({
             profile_slug: slug,
-            related_slug: document.getElementById("relation-slug").value.trim() || null,
+            related_slug: null,
             related_name: name,
             relation_type: document.getElementById("relation-type").value
           })
