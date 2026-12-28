@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Member Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../assets/supabase-config.js"></script>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
@@ -35,29 +34,26 @@
     </section>
   </main>
   <script>
-    const supabase = window.supabase.createClient(
-      window.SUPABASE_CONFIG.url,
-      window.SUPABASE_CONFIG.publishableKey
-    );
     const slug = sessionStorage.getItem("family-profile-slug");
     if (!slug) {
       window.location.href = "login.html";
     }
-    document.getElementById("logout").addEventListener("click", async () => {
-      await supabase.auth.signOut();
+    document.getElementById("logout").addEventListener("click", () => {
       sessionStorage.clear();
       window.location.href = "login.html";
     });
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) {
-        window.location.href = "login.html";
-        return;
-      }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("slug", slug)
-        .single();
+    const accessToken = sessionStorage.getItem("family-access-token");
+    if (!accessToken) {
+      window.location.href = "login.html";
+    } else {
+      fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=*`, {
+        headers: {
+          apikey: window.SUPABASE_CONFIG.publishableKey,
+          Authorization: `Bearer ${accessToken}`
+        }
+      }).then(async (response) => {
+        const rows = await response.json();
+        const profile = rows[0];
       if (!profile) return;
       document.getElementById("member-name").textContent = profile.full_name;
       const form = document.getElementById("profile-form");
@@ -67,10 +63,20 @@
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const values = Object.fromEntries(new FormData(form));
-        const { error } = await supabase.from("profiles").update(values).eq("slug", slug);
-        alert(error ? error.message : "Profile saved.");
+        const updateResponse = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}`, {
+          method: "PATCH",
+          headers: {
+            apikey: window.SUPABASE_CONFIG.publishableKey,
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal"
+          },
+          body: JSON.stringify(values)
+        });
+        alert(updateResponse.ok ? "Profile saved." : "Could not save profile.");
       });
-    });
+      });
+    }
   </script>
 </body>
 </html>
