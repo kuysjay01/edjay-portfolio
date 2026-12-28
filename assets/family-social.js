@@ -76,10 +76,12 @@ function saveReadState(read) {
 function updateUnreadBadge() {
   const unread = getUnreadState();
   const total = Object.values(unread).reduce((sum, count) => sum + (Number(count) || 0), 0);
-  const badge = document.getElementById("mobile-unread-badge");
-  if (!badge) return;
-  badge.textContent = total > 99 ? "99+" : String(total);
-  badge.classList.toggle("hidden", total <= 0);
+  ["mobile-unread-badge", "desktop-unread-badge", "desktop-sidebar-unread-badge"].forEach((badgeId) => {
+    const badge = document.getElementById(badgeId);
+    if (!badge) return;
+    badge.textContent = total > 99 ? "99+" : String(total);
+    badge.classList.toggle("hidden", total <= 0);
+  });
 }
 
 updateUnreadBadge();
@@ -1265,6 +1267,18 @@ async function loadConversations() {
   }
   state.conversations = conversations;
   const read = getReadState();
+  const { data: serverReads, error: readError } = await client
+    .from("family_conversation_reads")
+    .select("conversation_id,last_read_at")
+    .eq("profile_slug", slug);
+  if (!readError) {
+    (serverReads || []).forEach((receipt) => {
+      if (!read[receipt.conversation_id] || new Date(receipt.last_read_at).getTime() > new Date(read[receipt.conversation_id]).getTime()) {
+        read[receipt.conversation_id] = receipt.last_read_at;
+      }
+    });
+  }
+  saveReadState(read);
   const unreadState = getUnreadState();
   conversations.forEach((conversation) => {
     const lastRead = read[conversation.id] ? new Date(read[conversation.id]).getTime() : 0;
@@ -1385,11 +1399,29 @@ async function openDirectConversation(otherSlug) {
   await openConversation(conversation);
 }
 
+async function markConversationRead(conversationId) {
+  if (!conversationId) return;
+  const lastReadAt = new Date().toISOString();
+  const read = getReadState();
+  read[conversationId] = lastReadAt;
+  saveReadState(read);
+  const unreadState = getUnreadState();
+  unreadState[conversationId] = 0;
+  saveUnreadState(unreadState);
+  const { error } = await client
+    .from("family_conversation_reads")
+    .upsert({ conversation_id: conversationId, profile_slug: slug, last_read_at: lastReadAt }, { onConflict: "conversation_id,profile_slug" });
+  if (error && error.code !== "PGRST205") {
+    console.warn("Could not save the server read status:", error.message);
+  }
+}
+
 async function openConversation(conversation) {
   state.currentConversation = conversation;
   const unreadState = getUnreadState();
   unreadState[conversation.id] = 0;
   saveUnreadState(unreadState);
+  await markConversationRead(conversation.id);
   updateUnreadBadge();
   document.getElementById("messages-view").classList.add("thread-open");
   document.getElementById("thread-empty").classList.add("hidden");
@@ -1459,6 +1491,7 @@ async function renderMessageMedia(message) {
 async function loadMessages() {
   const conversation = state.currentConversation;
   if (!conversation) return;
+  await markConversationRead(conversation.id).catch(() => {});
   const { data, error } = await client
     .from("family_messages")
     .select("id,conversation_id,sender_profile_slug,body,media_path,media_type,created_at,edited_at")

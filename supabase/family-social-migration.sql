@@ -125,6 +125,13 @@ create table if not exists public.family_notes (
   expires_at timestamptz not null default (now() + interval '24 hours')
 );
 
+create table if not exists public.family_conversation_reads (
+  conversation_id uuid not null references public.family_conversations(id) on delete cascade,
+  profile_slug text not null references public.family_profiles(slug) on delete cascade,
+  last_read_at timestamptz not null default now(),
+  primary key (conversation_id, profile_slug)
+);
+
 do $$
 begin
   alter table public.family_stories
@@ -363,6 +370,7 @@ create index if not exists family_live_sessions_status_created_idx
 alter table public.family_posts enable row level security;
 alter table public.family_stories enable row level security;
 alter table public.family_notes enable row level security;
+alter table public.family_conversation_reads enable row level security;
 alter table public.family_post_reactions enable row level security;
 alter table public.family_post_comments enable row level security;
 alter table public.family_conversations enable row level security;
@@ -375,6 +383,7 @@ revoke all on table
   public.family_posts,
   public.family_stories,
   public.family_notes,
+  public.family_conversation_reads,
   public.family_post_reactions,
   public.family_post_comments,
   public.family_conversations,
@@ -387,6 +396,7 @@ from public, anon, authenticated;
 grant select, insert, update, delete on table public.family_posts to authenticated;
 grant select, insert, update, delete on table public.family_stories to authenticated;
 grant select, insert, update, delete on table public.family_notes to authenticated;
+grant select, insert, update, delete on table public.family_conversation_reads to authenticated;
 grant select, insert, update, delete on table public.family_post_reactions to authenticated;
 grant select, insert, update, delete on table public.family_post_comments to authenticated;
 grant select, insert, update, delete on table public.family_conversations to authenticated;
@@ -490,6 +500,34 @@ drop policy if exists "Members delete own note" on public.family_notes;
 create policy "Members delete own note"
 on public.family_notes for delete to authenticated
 using (profile_slug = public.family_social_current_slug());
+
+drop policy if exists "Members read their conversation read receipts" on public.family_conversation_reads;
+create policy "Members read their conversation read receipts"
+on public.family_conversation_reads for select to authenticated
+using (
+  profile_slug = public.family_social_current_slug()
+  or public.family_social_is_conversation_member(conversation_id)
+);
+
+drop policy if exists "Members update their conversation read receipts" on public.family_conversation_reads;
+create policy "Members update their conversation read receipts"
+on public.family_conversation_reads for insert to authenticated
+with check (
+  profile_slug = public.family_social_current_slug()
+  and public.family_social_is_conversation_member(conversation_id)
+);
+
+drop policy if exists "Members change their conversation read receipts" on public.family_conversation_reads;
+create policy "Members change their conversation read receipts"
+on public.family_conversation_reads for update to authenticated
+using (
+  profile_slug = public.family_social_current_slug()
+  and public.family_social_is_conversation_member(conversation_id)
+)
+with check (
+  profile_slug = public.family_social_current_slug()
+  and public.family_social_is_conversation_member(conversation_id)
+);
 
 drop policy if exists "Family members read post reactions" on public.family_post_reactions;
 create policy "Family members read post reactions"
