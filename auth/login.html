@@ -134,7 +134,9 @@
   </main>
   <script src="../assets/family-session.js"></script>
   <script>
+    const superAdminAccount = [{ name: "Super Admin", slug: "super-admin" }];
     const accountMap = {
+      "admin": superAdminAccount,
       "atam david": [{ name: "Klare", slug: "klare" }],
       "enang tiana": [{ name: "Criss", slug: "criss" }],
       "lamfana tiana": [{ name: "Royet", slug: "royet" }],
@@ -148,7 +150,9 @@
         { name: "Edjay", slug: "edjay" },
         { name: "Johnfry", slug: "johnfry" }
       ],
-      "lita tiana": [{ name: "Rufina", slug: "rufina" }]
+      "lita tiana": [{ name: "Rufina", slug: "rufina" }],
+      "super admin": superAdminAccount,
+      "super-admin": superAdminAccount
     };
 
     const form = document.getElementById("login-form");
@@ -161,8 +165,9 @@
     }
 
     function updateChildOptions() {
-      const parent = accountMap[usernameInput.value.trim().toLowerCase()];
-      childSelect.replaceChildren(new Option(parent ? "Choose your name" : "Enter a valid parent username", ""));
+      const username = usernameInput.value.trim().toLowerCase();
+      const parent = Object.prototype.hasOwnProperty.call(accountMap, username) ? accountMap[username] : null;
+      childSelect.replaceChildren(new Option(parent ? "Choose your name" : "Enter a valid username", ""));
       childSelect.disabled = !parent;
       parent?.forEach((child) => {
         const option = new Option(child.name, child.slug);
@@ -178,9 +183,12 @@
       event.preventDefault();
       const username = document.getElementById("username").value.trim();
       const password = document.getElementById("password").value;
-      const parent = accountMap[username.toLowerCase()];
+      const normalizedUsername = username.toLowerCase();
+      const parent = Object.prototype.hasOwnProperty.call(accountMap, normalizedUsername)
+        ? accountMap[normalizedUsername]
+        : null;
       if (!parent) {
-        error.textContent = "Invalid parent username.";
+        error.textContent = "Invalid username.";
         error.classList.remove("hidden");
         return;
       }
@@ -191,7 +199,9 @@
         return;
       }
       const { name: childName, slug: profileSlug } = child;
-      const email = `${profileSlug}.fanyawan-davi-fam@gmail.com`;
+      const email = profileSlug === "super-admin"
+        ? "admin@fanyawan-davi-fam.local"
+        : `${profileSlug}.fanyawan-davi-fam@gmail.com`;
       try {
         const response = await fetch(`${window.SUPABASE_CONFIG.url}/auth/v1/token?grant_type=password`, {
           method: "POST",

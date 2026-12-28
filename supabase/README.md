@@ -12,6 +12,8 @@
 Use the Supabase **Project URL** and **publishable/anon key** in the static website.
 Never commit or expose the `service_role` key or Facebook App Secret.
 
+The shared family login accepts `admin` or `super admin` as the Super Admin username; select **Super Admin** and use the password for the Supabase Auth user `admin@fanyawan-davi-fam.local`.
+
 Recommended auth model:
 - Email or password sign-in for each profile
 - Super Admin is a separate account
