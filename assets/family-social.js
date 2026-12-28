@@ -229,7 +229,56 @@ function setView(view) {
     button.classList.toggle("font-bold", active);
   });
   if (view === "messages" || view === "groups") loadConversations().catch((error) => showStatus(getError(error, "Could not load conversations."), true));
+  if (view === "notifications") loadNotifications().catch((error) => showStatus(getError(error, "Could not load notifications."), true));
   if (view === "live") loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not load live sessions."), true));
+}
+
+async function loadNotifications() {
+  const list = document.getElementById("notifications-list");
+  const empty = document.getElementById("notifications-empty");
+  list.replaceChildren();
+  const { data: ownPosts, error: postsError } = await client
+    .from("family_posts")
+    .select("id,body,created_at")
+    .eq("profile_slug", slug);
+  if (postsError) throw postsError;
+  const postIds = (ownPosts || []).map((post) => post.id);
+  if (!postIds.length) {
+    empty.classList.remove("hidden");
+    return;
+  }
+  empty.classList.add("hidden");
+  const [{ data: reactions, error: reactionsError }, { data: comments, error: commentsError }] = await Promise.all([
+    client.from("family_post_reactions").select("post_id,profile_slug,reaction_type,created_at").in("post_id", postIds).neq("profile_slug", slug).order("created_at", { ascending: false }).limit(100),
+    client.from("family_post_comments").select("id,post_id,profile_slug,body,created_at").in("post_id", postIds).neq("profile_slug", slug).order("created_at", { ascending: false }).limit(100)
+  ]);
+  if (reactionsError) throw reactionsError;
+  if (commentsError) throw commentsError;
+  const events = [
+    ...(reactions || []).map((item) => ({ ...item, kind: "reaction", at: item.created_at })),
+    ...(comments || []).map((item) => ({ ...item, kind: "comment", at: item.created_at }))
+  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  if (!events.length) {
+    empty.classList.remove("hidden");
+    return;
+  }
+  const reactionEmoji = { like:"👍", love:"❤️", care:"🤗", haha:"😂", wow:"😮", sad:"😢", angry:"😡" };
+  events.forEach((event) => {
+    const profile = getProfile(event.profile_slug);
+    const item = makeElement("button", "flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-100");
+    item.type = "button";
+    item.append(makeAvatar(profile, "h-11 w-11"));
+    const copy = makeElement("span", "min-w-0 flex-1");
+    copy.append(
+      makeElement("span", "block text-sm", event.kind === "reaction"
+        ? `${profile.full_name} reacted ${reactionEmoji[event.reaction_type] || "👍"} to your post`
+        : `${profile.full_name} commented: ${event.body}`),
+      makeElement("span", "block text-xs text-slate-500", formatTime(event.at))
+    );
+    item.append(copy);
+    item.addEventListener("click", () => setView("home"));
+    list.append(item);
+  });
 }
 
 function showLiveStatus(message, isError = false) {
@@ -580,17 +629,32 @@ async function loadFeed() {
   if (ids.length) {
     const { data, error: reactionsError } = await client
       .from("family_post_reactions")
-      .select("post_id,profile_slug")
+      .select("post_id,profile_slug,reaction_type")
       .in("post_id", ids);
     if (reactionsError) throw reactionsError;
     reactions = data || [];
   }
+  let comments = [];
+  if (ids.length) {
+    const { data, error: commentsError } = await client
+      .from("family_post_comments")
+      .select("id,post_id,profile_slug,body,created_at")
+      .in("post_id", ids)
+      .order("created_at", { ascending: true });
+    if (commentsError) throw commentsError;
+    comments = data || [];
+  }
   const reactionsByPost = new Map();
   reactions.forEach((reaction) => {
     if (!reactionsByPost.has(reaction.post_id)) reactionsByPost.set(reaction.post_id, []);
-    reactionsByPost.get(reaction.post_id).push(reaction.profile_slug);
+    reactionsByPost.get(reaction.post_id).push(reaction);
   });
-  renderFeed(posts || [], reactionsByPost);
+  const commentsByPost = new Map();
+  comments.forEach((comment) => {
+    if (!commentsByPost.has(comment.post_id)) commentsByPost.set(comment.post_id, []);
+    commentsByPost.get(comment.post_id).push(comment);
+  });
+  renderFeed(posts || [], reactionsByPost, commentsByPost);
 }
 
 async function makePostMedia(path, mediaType) {
@@ -628,7 +692,7 @@ function renderComposer(ownPost) {
     : "What would you like to share with your family?";
 }
 
-function renderFeed(posts, reactionsByPost) {
+function renderFeed(posts, reactionsByPost, commentsByPost) {
   const feed = document.getElementById("family-feed");
   feed.replaceChildren();
   document.getElementById("feed-empty").classList.toggle("hidden", posts.length > 0);
@@ -638,7 +702,8 @@ function renderFeed(posts, reactionsByPost) {
   posts.forEach((post) => {
     const profile = getProfile(post.profile_slug);
     const reactions = reactionsByPost.get(post.id) || [];
-    const liked = reactions.includes(slug);
+    const ownReaction = reactions.find((reaction) => reaction.profile_slug === slug);
+    const comments = commentsByPost.get(post.id) || [];
     const article = makeElement("article", "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm");
     const header = makeElement("div", "flex items-start gap-3");
     header.append(makeAvatar(profile));
@@ -667,18 +732,113 @@ function renderFeed(posts, reactionsByPost) {
         .catch((error) => article.append(makeElement("p", "mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900", `The attachment could not be loaded: ${getError(error, "access denied")}`)));
     }
     const footer = makeElement("div", "mt-3 flex items-center justify-between border-t border-slate-100 pt-3");
-    const reactionCount = reactions.length ? `${reactions.length} ${reactions.length === 1 ? "love" : "loves"}` : "Be the first to react";
+    const reactionCount = reactions.length ? `${reactions.length} ${reactions.length === 1 ? "reaction" : "reactions"}` : "Be the first to react";
     footer.append(makeElement("span", "text-xs text-slate-500", reactionCount));
-    const react = makeElement("button", `min-h-10 rounded-full px-4 text-sm font-bold ${liked ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-slate-100"}`, liked ? "♥ Loved" : "♡ Love");
+    const reactionLabels = { like:"👍 Like", love:"❤️ Love", care:"🤗 Care", haha:"😂 Haha", wow:"😮 Wow", sad:"😢 Sad", angry:"😡 Angry" };
+    const react = makeElement("button", `min-h-10 rounded-full px-4 text-sm font-bold ${ownReaction ? "text-blue-700" : "text-slate-600"} hover:bg-slate-100`, ownReaction ? reactionLabels[ownReaction.reaction_type] || "👍 Like" : "Like");
     react.type = "button";
-    react.addEventListener("click", () => toggleReaction(post, react));
-    footer.append(react);
+    react.addEventListener("click", () => toggleReaction(post, react, "like"));
+    let reactionPressTimer = 0;
+    react.addEventListener("pointerdown", (event) => {
+      reactionPressTimer = window.setTimeout(() => showReactionPicker(post, react, event.currentTarget), 420);
+    });
+    ["pointerup","pointercancel","pointerleave"].forEach((eventName) => react.addEventListener(eventName, () => window.clearTimeout(reactionPressTimer)));
+    const commentButton = makeElement("button", "min-h-10 rounded-full px-4 text-sm font-bold text-slate-600 hover:bg-slate-100", `Comment${comments.length ? ` (${comments.length})` : ""}`);
+    commentButton.type = "button";
+    commentButton.addEventListener("click", () => article.querySelector(".post-comment-input")?.focus());
+    footer.append(react, commentButton);
     article.append(footer);
+    const commentsBox = makeElement("div", "mt-3 grid gap-2");
+    comments.forEach((comment) => {
+      const commentRow = makeElement("div", "flex items-start gap-2");
+      commentRow.append(makeAvatar(getProfile(comment.profile_slug), "h-8 w-8"));
+      const bubble = makeElement("div", "max-w-[85%] rounded-2xl bg-slate-100 px-3 py-2");
+      bubble.append(makeElement("p", "text-xs font-bold", getProfile(comment.profile_slug).full_name), makeElement("p", "text-sm whitespace-pre-wrap break-words", comment.body));
+      commentRow.append(bubble);
+      commentsBox.append(commentRow);
+    });
+    const commentForm = makeElement("form", "mt-2 flex items-end gap-2");
+    const commentInput = makeElement("input", "post-comment-input min-h-10 min-w-0 flex-1 rounded-full bg-slate-100 px-4 text-sm outline-none");
+    commentInput.placeholder = "Write a comment…";
+    commentInput.maxLength = 2000;
+    const commentSend = makeElement("button", "min-h-10 rounded-full px-3 text-sm font-bold text-blue-700", "Send");
+    commentSend.type = "submit";
+    commentForm.append(commentInput, commentSend);
+    commentForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const body = commentInput.value.trim();
+      if (!body) return;
+      const { error } = await client.from("family_post_comments").insert({ post_id: post.id, profile_slug: slug, body });
+      if (error) {
+        showStatus(getError(error, "Could not add comment."), true);
+        return;
+      }
+      commentInput.value = "";
+      await loadFeed();
+    });
+    article.append(commentsBox, commentForm);
     feed.append(article);
   });
 }
 
-async function toggleReaction(post, button) {
+function showReactionPicker(post, button, anchor) {
+  const picker = document.getElementById("reaction-picker");
+  const rect = anchor.getBoundingClientRect();
+  picker.style.left = `${Math.max(8, Math.min(window.innerWidth - 270, rect.left))}px`;
+  picker.style.top = `${Math.max(8, rect.top - 58)}px`;
+  picker.classList.remove("hidden");
+  picker.classList.add("flex");
+  picker.dataset.postId = post.id;
+  window.setTimeout(() => {
+    const hidePicker = (event) => {
+      if (!picker.contains(event.target) && event.target !== button) {
+        picker.classList.add("hidden");
+        picker.classList.remove("flex");
+        document.removeEventListener("pointerdown", hidePicker);
+      }
+    };
+    document.addEventListener("pointerdown", hidePicker);
+  }, 0);
+}
+
+document.querySelectorAll("[data-reaction]").forEach((choice) => {
+  choice.addEventListener("click", async () => {
+    const picker = document.getElementById("reaction-picker");
+    const postId = picker.dataset.postId;
+    if (!postId) return;
+    picker.classList.add("hidden");
+    picker.classList.remove("flex");
+    await setPostReaction(postId, choice.dataset.reaction);
+  });
+});
+
+async function setPostReaction(postId, reactionType) {
+  const { data: existing, error: lookupError } = await client
+    .from("family_post_reactions")
+    .select("post_id,reaction_type")
+    .eq("post_id", postId)
+    .eq("profile_slug", slug)
+    .maybeSingle();
+  if (lookupError) {
+    showStatus(getError(lookupError, "Could not update reaction."), true);
+    return;
+  }
+  let result;
+  if (existing?.reaction_type === reactionType) {
+    result = await client.from("family_post_reactions").delete().eq("post_id", postId).eq("profile_slug", slug);
+  } else if (existing) {
+    result = await client.from("family_post_reactions").update({ reaction_type: reactionType }).eq("post_id", postId).eq("profile_slug", slug);
+  } else {
+    result = await client.from("family_post_reactions").insert({ post_id: postId, profile_slug: slug, reaction_type: reactionType });
+  }
+  if (result.error) {
+    showStatus(getError(result.error, "Could not update reaction."), true);
+    return;
+  }
+  await loadFeed();
+}
+
+async function toggleReaction(post, button, reactionType = "like") {
   button.disabled = true;
   try {
     const { data: existing, error: lookupError } = await client
@@ -690,7 +850,7 @@ async function toggleReaction(post, button) {
     if (lookupError) throw lookupError;
     const result = existing
       ? await client.from("family_post_reactions").delete().eq("post_id", post.id).eq("profile_slug", slug)
-      : await client.from("family_post_reactions").insert({ post_id: post.id, profile_slug: slug });
+      : await client.from("family_post_reactions").insert({ post_id: post.id, profile_slug: slug, reaction_type: reactionType });
     if (result.error) throw result.error;
     await loadFeed();
   } catch (error) {

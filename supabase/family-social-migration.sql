@@ -83,9 +83,40 @@ create table if not exists public.family_stories (
 create table if not exists public.family_post_reactions (
   post_id uuid not null references public.family_posts(id) on delete cascade,
   profile_slug text not null references public.family_profiles(slug) on delete cascade,
+  reaction_type text not null default 'like'
+    check (reaction_type in ('like', 'love', 'care', 'haha', 'wow', 'sad', 'angry')),
   created_at timestamptz not null default now(),
   primary key (post_id, profile_slug)
 );
+
+alter table public.family_post_reactions
+  add column if not exists reaction_type text not null default 'like';
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'family_post_reactions_reaction_type_check'
+      and conrelid = 'public.family_post_reactions'::regclass
+  ) then
+    alter table public.family_post_reactions
+      add constraint family_post_reactions_reaction_type_check
+      check (reaction_type in ('like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'));
+  end if;
+end;
+$$;
+
+create table if not exists public.family_post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.family_posts(id) on delete cascade,
+  profile_slug text not null references public.family_profiles(slug) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists family_post_comments_post_created_idx
+  on public.family_post_comments (post_id, created_at desc);
 
 create table if not exists public.family_notes (
   profile_slug text primary key references public.family_profiles(slug) on delete cascade,
@@ -333,6 +364,7 @@ alter table public.family_posts enable row level security;
 alter table public.family_stories enable row level security;
 alter table public.family_notes enable row level security;
 alter table public.family_post_reactions enable row level security;
+alter table public.family_post_comments enable row level security;
 alter table public.family_conversations enable row level security;
 alter table public.family_conversation_members enable row level security;
 alter table public.family_messages enable row level security;
@@ -344,6 +376,7 @@ revoke all on table
   public.family_stories,
   public.family_notes,
   public.family_post_reactions,
+  public.family_post_comments,
   public.family_conversations,
   public.family_conversation_members,
   public.family_messages,
@@ -354,7 +387,8 @@ from public, anon, authenticated;
 grant select, insert, update, delete on table public.family_posts to authenticated;
 grant select, insert, update, delete on table public.family_stories to authenticated;
 grant select, insert, update, delete on table public.family_notes to authenticated;
-grant select, insert, delete on table public.family_post_reactions to authenticated;
+grant select, insert, update, delete on table public.family_post_reactions to authenticated;
+grant select, insert, update, delete on table public.family_post_comments to authenticated;
 grant select, insert, update, delete on table public.family_conversations to authenticated;
 grant select, insert, delete on table public.family_conversation_members to authenticated;
 grant select, insert, update, delete on table public.family_messages to authenticated;
@@ -473,6 +507,37 @@ with check (
 drop policy if exists "Members remove own post reaction" on public.family_post_reactions;
 create policy "Members remove own post reaction"
 on public.family_post_reactions for delete to authenticated
+using (profile_slug = public.family_social_current_slug());
+
+drop policy if exists "Family members read post comments" on public.family_post_comments;
+create policy "Family members read post comments"
+on public.family_post_comments for select to authenticated
+using (
+  public.family_social_current_slug() is not null
+  and exists (
+    select 1
+    from public.family_posts post
+    where post.id = family_post_comments.post_id
+  )
+);
+
+drop policy if exists "Members comment on family posts" on public.family_post_comments;
+create policy "Members comment on family posts"
+on public.family_post_comments for insert to authenticated
+with check (
+  profile_slug = public.family_social_current_slug()
+  and public.family_social_profile_is_active(profile_slug)
+);
+
+drop policy if exists "Members edit own post comments" on public.family_post_comments;
+create policy "Members edit own post comments"
+on public.family_post_comments for update to authenticated
+using (profile_slug = public.family_social_current_slug())
+with check (profile_slug = public.family_social_current_slug());
+
+drop policy if exists "Members delete own post comments" on public.family_post_comments;
+create policy "Members delete own post comments"
+on public.family_post_comments for delete to authenticated
 using (profile_slug = public.family_social_current_slug());
 
 drop policy if exists "Members read their conversations" on public.family_conversations;

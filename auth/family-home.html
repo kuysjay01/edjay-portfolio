@@ -108,6 +108,7 @@
         <button type="button" data-view="home" class="top-nav min-h-11 rounded-xl px-5 text-sm font-bold text-cyan-900" aria-current="page">Home</button>
         <button type="button" data-view="messages" class="top-nav min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-500 hover:bg-slate-100">Messages</button>
         <button type="button" data-view="groups" class="top-nav min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-500 hover:bg-slate-100">Family groups</button>
+        <button type="button" data-view="notifications" class="top-nav min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-500 hover:bg-slate-100">Notifications</button>
         <button type="button" data-view="live" class="top-nav min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-500 hover:bg-slate-100">Live</button>
       </nav>
       <div class="relative ml-auto flex shrink-0 items-center gap-2">
@@ -141,6 +142,7 @@
           <button type="button" data-view="home" class="side-nav flex min-h-11 items-center gap-3 rounded-xl bg-cyan-50 px-3 text-left text-sm font-bold text-cyan-900"><span aria-hidden="true">⌂</span>Family feed</button>
           <button type="button" data-view="messages" class="side-nav flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">✉</span>Messages</button>
           <button type="button" data-view="groups" class="side-nav flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">◎</span>Group chats</button>
+          <button type="button" data-view="notifications" class="side-nav flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">♟</span>Notifications</button>
           <button type="button" data-view="live" class="side-nav flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">◉</span>Family live</button>
           <a href="member.html?v=family-profiles-1#profile" class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">♙</span>Profile &amp; family settings</a>
         </nav>
@@ -301,6 +303,12 @@
           <p id="live-empty" class="py-5 text-sm text-slate-500">No one is live right now.</p>
         </section>
       </section>
+      <section id="notifications-view" data-panel="notifications" class="hidden min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h2 class="text-xl font-extrabold">Notifications</h2>
+        <p class="mt-1 text-sm text-slate-500">Reactions and comments on your family posts.</p>
+        <div id="notifications-list" class="mt-4 grid gap-2" aria-live="polite"></div>
+        <p id="notifications-empty" class="hidden py-8 text-center text-sm text-slate-500">No notifications yet.</p>
+      </section>
     </main>
 
     <aside class="hidden lg:sticky lg:top-20 lg:grid lg:gap-4" aria-label="Family members">
@@ -315,10 +323,11 @@
     </aside>
   </div>
 
-  <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom,0px)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,.08)] backdrop-blur md:hidden" aria-label="Mobile family home">
+  <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom,0px)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,.08)] backdrop-blur md:hidden" aria-label="Mobile family home">
     <button type="button" data-view="home" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-bold text-cyan-900"><span aria-hidden="true" class="text-lg">⌂</span>Home</button>
     <button type="button" data-view="messages" class="mobile-nav relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">✉</span><span id="mobile-unread-badge" class="absolute right-[22%] top-1 hidden min-w-5 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-4 text-white">0</span>Messages</button>
     <button type="button" data-view="groups" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">◎</span>Groups</button>
+    <button type="button" data-view="notifications" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">♟</span>Notifications</button>
     <button type="button" data-view="live" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">◉</span>Live</button>
   </nav>
 
@@ -380,6 +389,16 @@
     <div class="flex items-center justify-between"><h2 class="font-extrabold">Choose emoji</h2><button type="button" data-close-dialog="emoji-dialog" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xl">×</button></div>
     <div id="emoji-grid" class="mt-4 grid grid-cols-6 gap-1 text-2xl"></div>
   </dialog>
+
+  <div id="reaction-picker" class="fixed z-[80] hidden items-center gap-1 rounded-full border border-slate-200 bg-white p-2 shadow-xl" role="menu" aria-label="Choose reaction">
+    <button type="button" data-reaction="like" class="reaction-choice text-2xl" aria-label="Like">👍</button>
+    <button type="button" data-reaction="love" class="reaction-choice text-2xl" aria-label="Love">❤️</button>
+    <button type="button" data-reaction="care" class="reaction-choice text-2xl" aria-label="Care">🤗</button>
+    <button type="button" data-reaction="haha" class="reaction-choice text-2xl" aria-label="Haha">😂</button>
+    <button type="button" data-reaction="wow" class="reaction-choice text-2xl" aria-label="Wow">😮</button>
+    <button type="button" data-reaction="sad" class="reaction-choice text-2xl" aria-label="Sad">😢</button>
+    <button type="button" data-reaction="angry" class="reaction-choice text-2xl" aria-label="Angry">😡</button>
+  </div>
 
   <dialog id="note-dialog" class="m-0 h-[100dvh] max-h-none w-full max-w-none border-0 bg-white p-0 text-slate-900">
     <div class="flex h-16 items-center justify-between px-4">
