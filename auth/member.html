@@ -8,14 +8,62 @@
   <script src="../assets/supabase-config.js"></script>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
-  <header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-900">
-    <div class="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-      <h1 id="member-name" class="font-serif text-2xl">Member Dashboard</h1>
-      <button id="logout" type="button" class="rounded-lg border border-red-500/40 px-3 py-2 text-red-200">Logout</button>
+  <header class="sticky top-0 z-50 border-b border-slate-800 bg-slate-900/95 backdrop-blur-xl">
+    <div class="flex w-full items-center justify-between gap-3 px-5 py-4 sm:px-8 md:pl-72">
+      <div class="flex items-center gap-3">
+        <button id="dashboard-sidebar-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-700 text-lg md:hidden" aria-controls="dashboard-sidebar" aria-expanded="false" aria-label="Toggle dashboard sidebar">☰</button>
+        <div class="min-w-0">
+          <p class="text-xs uppercase tracking-widest text-cyan-400">Member Dashboard</p>
+          <h1 id="member-name" class="truncate font-serif text-xl sm:text-2xl">Member Dashboard</h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-700" aria-label="Switch theme"><span id="theme-icon" aria-hidden="true">☾</span></button>
+        <a id="view-profile" href="#" class="hidden rounded-lg border border-slate-700 px-3 py-2 text-sm sm:block">View My Profile</a>
+      </div>
     </div>
   </header>
-  <main class="mx-auto max-w-5xl px-5 py-8">
-    <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+  <aside id="dashboard-sidebar" class="fixed bottom-0 left-0 top-[73px] z-40 hidden w-72 overflow-y-auto border-r border-slate-800 bg-slate-900 p-5 shadow-xl md:block">
+    <nav aria-label="Member dashboard navigation" class="flex flex-col gap-1">
+      <a href="#home" class="block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Home</a>
+      <a href="#profile" class="block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Profile</a>
+      <a href="#family" class="block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Family</a>
+      <a href="#parents" class="block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Parents</a>
+      <a href="#siblings" class="block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Siblings</a>
+      <a href="#spouse" class="block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Spouse</a>
+      <a href="#children" class="block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Children</a>
+      <button id="settings-sidebar-button" type="button" class="block w-full rounded-xl px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-800">Settings</button>
+    </nav>
+  </aside>
+  <main class="mx-auto grid max-w-5xl gap-6 px-5 py-8 md:ml-72">
+    <section id="home" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+      <div class="mb-6 border-b border-slate-800 pb-4">
+        <p class="mb-2 text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Public Home Preview</p>
+        <h2 id="home-name" class="font-serif text-4xl">Member</h2>
+        <p id="home-nickname" class="mt-2 text-sm text-slate-400"></p>
+      </div>
+      <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <article class="font-serif text-base leading-7 sm:text-lg">
+          <p id="home-bio"></p>
+          <p id="home-experience" class="mt-5"></p>
+        </article>
+        <aside class="mx-auto w-full max-w-[340px] border border-slate-600 bg-slate-950 p-3 text-sm">
+          <div class="mx-auto flex h-52 w-52 items-center justify-center rounded-full border-4 border-cyan-500/30 bg-slate-900 font-serif text-6xl font-bold text-cyan-300">P</div>
+          <dl class="mt-3 border-t border-slate-700 pt-2">
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Name</dt><dd id="home-info-name"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Relationship</dt><dd id="home-info-relationship"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Nickname</dt><dd id="home-info-nickname"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Born</dt><dd id="home-info-born"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Birthplace</dt><dd id="home-info-birthplace"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">School</dt><dd id="home-info-school"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Course</dt><dd id="home-info-course"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Certificate</dt><dd id="home-info-certificate"></dd></div>
+            <div class="grid grid-cols-[92px_1fr] gap-2 py-1.5"><dt class="font-bold">Talents</dt><dd id="home-info-talents"></dd></div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+    <section id="profile" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
       <h2 class="font-serif text-2xl">My Profile</h2>
       <form id="profile-form" class="mt-5 grid gap-3 md:grid-cols-2">
         <input name="full_name" required placeholder="Full name" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
@@ -32,7 +80,39 @@
         <button type="submit" class="rounded-lg bg-cyan-500 px-4 py-2 font-bold text-slate-950 md:col-span-2">Save Profile</button>
       </form>
     </section>
+    <section id="family" class="scroll-mt-32 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+      <h2 class="font-serif text-2xl">My Family</h2>
+      <form id="relation-form" class="mt-5 grid gap-3 md:grid-cols-[180px_1fr_1fr_auto]">
+        <select id="relation-type" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+          <option value="parent">Parent</option>
+          <option value="sibling">Sibling</option>
+          <option value="spouse">Spouse</option>
+          <option value="child">Child</option>
+        </select>
+        <input id="relation-name" required placeholder="Person name" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+        <input id="relation-slug" placeholder="Profile slug (optional)" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+        <button type="submit" class="rounded-lg bg-cyan-500 px-4 py-2 font-bold text-slate-950">Add</button>
+      </form>
+      <section id="parents" class="scroll-mt-32 mt-5 rounded-xl border border-slate-700 p-5"><h3 class="font-display text-xl font-semibold">Parents</h3><div id="parents-list" class="mt-3 grid gap-3 md:grid-cols-2"></div></section>
+      <section id="siblings" class="scroll-mt-32 mt-5 rounded-xl border border-slate-700 p-5"><h3 class="font-display text-xl font-semibold">Siblings</h3><div id="siblings-list" class="mt-3 grid gap-3 md:grid-cols-2"></div></section>
+      <section id="spouse" class="scroll-mt-32 mt-5 rounded-xl border border-slate-700 p-5"><h3 class="font-display text-xl font-semibold">Spouse</h3><div id="spouse-list" class="mt-3 grid gap-3 md:grid-cols-2"></div></section>
+      <section id="children" class="scroll-mt-32 mt-5 rounded-xl border border-slate-700 p-5"><h3 class="font-display text-xl font-semibold">Children</h3><div id="children-list" class="mt-3 grid gap-3 md:grid-cols-2"></div></section>
+    </section>
   </main>
+  <div id="settings-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/75 px-4 py-8 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-6">
+      <div class="flex items-center justify-between gap-4">
+        <h2 id="settings-modal-title" class="font-serif text-2xl">Account Settings</h2>
+        <button id="settings-modal-close" type="button" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-700 text-xl" aria-label="Close settings">×</button>
+      </div>
+      <form id="password-form" class="mt-5 grid gap-3">
+        <label>New password<input name="new_password" type="password" minlength="6" required class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"></label>
+        <label>Confirm password<input name="confirm_password" type="password" minlength="6" required class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"></label>
+        <button type="submit" class="rounded-lg bg-cyan-500 px-4 py-3 font-bold text-slate-950">Change Password</button>
+      </form>
+      <button id="logout-modal" type="button" class="mt-5 w-full rounded-lg bg-red-500/20 px-4 py-3 text-sm font-semibold text-red-200">Logout</button>
+    </div>
+  </div>
   <script>
     const slug = sessionStorage.getItem("family-profile-slug");
     if (!slug) {
@@ -46,37 +126,159 @@
     if (!accessToken) {
       window.location.href = "login.html";
     } else {
+      const profileHeaders = {
+        apikey: window.SUPABASE_CONFIG.publishableKey,
+        Authorization: `Bearer ${accessToken}`
+      };
       fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=*`, {
-        headers: {
-          apikey: window.SUPABASE_CONFIG.publishableKey,
-          Authorization: `Bearer ${accessToken}`
-        }
+        headers: profileHeaders
       }).then(async (response) => {
         const rows = await response.json();
         const profile = rows[0];
-      if (!profile) return;
-      document.getElementById("member-name").textContent = profile.full_name;
-      const form = document.getElementById("profile-form");
-      Object.keys(profile).forEach((key) => {
-        if (form.elements[key]) form.elements[key].value = profile[key] || "";
-      });
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const values = Object.fromEntries(new FormData(form));
-        const updateResponse = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}`, {
-          method: "PATCH",
-          headers: {
-            apikey: window.SUPABASE_CONFIG.publishableKey,
-            Authorization: `Bearer ${accessToken}`,
-            "Content-Type": "application/json",
-            Prefer: "return=minimal"
-          },
-          body: JSON.stringify(values)
+        if (!profile) return;
+        document.getElementById("member-name").textContent = profile.full_name;
+        document.getElementById("home-name").textContent = profile.full_name;
+        document.getElementById("home-nickname").textContent = profile.nickname ? `Known as ${profile.nickname}` : "";
+        document.getElementById("home-bio").textContent = profile.bio || "";
+        document.getElementById("home-experience").textContent = profile.experience || "";
+        document.getElementById("home-info-name").textContent = profile.full_name || "";
+        document.getElementById("home-info-relationship").textContent = profile.relationship || "";
+        document.getElementById("home-info-nickname").textContent = profile.nickname || "";
+        document.getElementById("home-info-born").textContent = profile.birth_date || "";
+        document.getElementById("home-info-birthplace").textContent = profile.birthplace || "";
+        document.getElementById("home-info-school").textContent = profile.school || "";
+        document.getElementById("home-info-course").textContent = profile.course || "";
+        document.getElementById("home-info-certificate").textContent = profile.certificate || "";
+        document.getElementById("home-info-talents").textContent = profile.talents || "";
+        document.getElementById("view-profile").classList.remove("hidden");
+        document.getElementById("view-profile").href = `../profiles/${slug}/index.html`;
+
+        const form = document.getElementById("profile-form");
+        Object.keys(profile).forEach((key) => {
+          if (form.elements[key]) form.elements[key].value = profile[key] || "";
         });
-        alert(updateResponse.ok ? "Profile saved." : "Could not save profile.");
-      });
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const values = Object.fromEntries(new FormData(form));
+          const updateResponse = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}`, {
+            method: "PATCH",
+            headers: {
+              ...profileHeaders,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify(values)
+          });
+          alert(updateResponse.ok ? "Profile saved." : "Could not save profile.");
+        });
+
+        fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profile_relations?profile_slug=eq.${encodeURIComponent(slug)}&select=id,related_slug,related_name,relation_type&order=relation_type,related_name`, {
+          headers: profileHeaders
+        }).then(async (relationsResponse) => {
+          const relations = await relationsResponse.json();
+          const lists = {
+            parent: document.getElementById("parents-list"),
+            sibling: document.getElementById("siblings-list"),
+            spouse: document.getElementById("spouse-list"),
+            child: document.getElementById("children-list")
+          };
+          relations.forEach((relation) => {
+            const item = document.createElement("article");
+            item.className = "flex items-center justify-between rounded-lg border border-slate-700 p-4";
+            item.innerHTML = `<p class="font-bold"></p><button type="button" class="rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-200">Remove</button>`;
+            item.querySelector("p").textContent = relation.related_name;
+            item.querySelector("button").addEventListener("click", async () => {
+              if (!confirm("Remove this relation?")) return;
+              const response = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profile_relations?id=eq.${relation.id}`, {
+                method: "DELETE",
+                headers: profileHeaders
+              });
+              if (response.ok) item.remove();
+            });
+            lists[relation.relation_type]?.appendChild(item);
+          });
+        });
+
+        document.getElementById("relation-form").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const type = document.getElementById("relation-type").value;
+          const name = document.getElementById("relation-name").value.trim();
+          const relatedSlug = document.getElementById("relation-slug").value.trim() || null;
+          if (!name) return;
+          const response = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/profile_relations`, {
+            method: "POST",
+            headers: {
+              ...profileHeaders,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify({
+              profile_slug: slug,
+              related_slug: relatedSlug,
+              related_name: name,
+              relation_type: type
+            })
+          });
+          if (response.ok) window.location.reload();
+          else alert("Could not add family relation.");
+        });
       });
     }
+
+    const settingsModal = document.getElementById("settings-modal");
+    const settingsButton = document.getElementById("settings-sidebar-button");
+    const settingsClose = document.getElementById("settings-modal-close");
+    const openSettings = () => {
+      settingsModal.classList.remove("hidden");
+      settingsModal.classList.add("flex");
+      document.body.classList.add("overflow-hidden");
+    };
+    const closeSettings = () => {
+      settingsModal.classList.add("hidden");
+      settingsModal.classList.remove("flex");
+      document.body.classList.remove("overflow-hidden");
+    };
+    settingsButton?.addEventListener("click", openSettings);
+    settingsClose?.addEventListener("click", closeSettings);
+    settingsModal?.addEventListener("click", (event) => {
+      if (event.target === settingsModal) closeSettings();
+    });
+    document.getElementById("logout-modal")?.addEventListener("click", () => {
+      sessionStorage.clear();
+      window.location.href = "login.html";
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeSettings();
+    });
+
+    document.getElementById("password-form")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const password = form.get("new_password");
+      const confirmation = form.get("confirm_password");
+      if (password !== confirmation) {
+        alert("Passwords do not match.");
+        return;
+      }
+      alert("Password changes can be completed through Supabase Auth Settings.");
+    });
+
+    const sidebar = document.getElementById("dashboard-sidebar");
+    const sidebarToggle = document.getElementById("dashboard-sidebar-toggle");
+    sidebarToggle?.addEventListener("click", () => {
+      const isOpen = sidebar.classList.toggle("hidden") === false;
+      sidebarToggle.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    const themeToggle = document.getElementById("theme-toggle");
+    const themeIcon = document.getElementById("theme-icon");
+    if (localStorage.getItem("portfolio-theme") === "dark") document.documentElement.classList.add("dark");
+    themeIcon.textContent = document.documentElement.classList.contains("dark") ? "☼" : "☾";
+    themeToggle?.addEventListener("click", () => {
+      document.documentElement.classList.toggle("dark");
+      localStorage.setItem("portfolio-theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+      themeIcon.textContent = document.documentElement.classList.contains("dark") ? "☼" : "☾";
+    });
   </script>
 </body>
 </html>
