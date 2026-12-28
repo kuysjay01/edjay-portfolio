@@ -51,20 +51,8 @@ with check (auth.uid() = auth_user_id);
 create policy "Super admins manage profiles"
 on public.profiles for all
 to authenticated
-using (
-  exists (
-    select 1 from public.profiles p
-    where p.auth_user_id = auth.uid()
-      and p.role = 'super_admin'
-  )
-)
-with check (
-  exists (
-    select 1 from public.profiles p
-    where p.auth_user_id = auth.uid()
-      and p.role = 'super_admin'
-  )
-);
+using ((auth.jwt() ->> 'email') = 'admin@fanyawan-davi-fam.local')
+with check ((auth.jwt() ->> 'email') = 'admin@fanyawan-davi-fam.local');
 
 create policy "Members manage own relations"
 on public.profile_relations for all
@@ -87,20 +75,8 @@ with check (
 create policy "Super admins manage relations"
 on public.profile_relations for all
 to authenticated
-using (
-  exists (
-    select 1 from public.profiles p
-    where p.auth_user_id = auth.uid()
-      and p.role = 'super_admin'
-  )
-)
-with check (
-  exists (
-    select 1 from public.profiles p
-    where p.auth_user_id = auth.uid()
-      and p.role = 'super_admin'
-  )
-);
+using ((auth.jwt() ->> 'email') = 'admin@fanyawan-davi-fam.local')
+with check ((auth.jwt() ->> 'email') = 'admin@fanyawan-davi-fam.local');
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -116,3 +92,9 @@ drop trigger if exists set_profiles_updated_at on public.profiles;
 create trigger set_profiles_updated_at
 before update on public.profiles
 for each row execute function public.set_updated_at();
+
+grant usage on schema public to anon, authenticated;
+grant select on table public.profiles to anon, authenticated;
+grant select on table public.profile_relations to anon, authenticated;
+grant update on table public.profiles to authenticated;
+grant insert, update, delete on table public.profile_relations to authenticated;
