@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f7fb">
+  <title>Family Home | Fanyawan &amp; Davi Fam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../assets/supabase-config.js"></script>
+  <script src="../assets/family-session.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
+    button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #0e7490; outline-offset: 2px; }
+    dialog { color: #172033; }
+    dialog::backdrop { background: rgb(15 23 42 / .62); backdrop-filter: blur(3px); }
+    .social-scroll { scrollbar-color: #cbd5e1 transparent; scrollbar-width: thin; }
+    .presence-dot { box-shadow: 0 0 0 2px white; }
+    .story-card { min-width: 6.5rem; width: 6.5rem; }
+    .story-card video { object-fit: cover; }
+    .video-stage video { background: #0b1220; object-fit: cover; }
+    @media (max-width: 767px) {
+      body { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#f3f7fb] text-slate-900">
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-3 sm:px-5">
+      <a href="family-home.html" class="flex min-w-0 items-center gap-2" aria-label="Family Home">
+        <img src="../assets/fanyawan-davi-fam-logo.png" alt="" class="h-10 w-10 rounded-full object-contain">
+        <span class="hidden min-w-0 sm:block">
+          <span class="block truncate text-sm font-extrabold tracking-tight">Fanyawan &amp; Davi Fam</span>
+          <span class="block text-[10px] font-semibold uppercase tracking-[.18em] text-cyan-800">Family Home</span>
+        </span>
+      </a>
+      <label class="ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-full bg-slate-100 px-3 py-2 sm:ml-3 sm:max-w-sm">
+        <span aria-hidden="true" class="text-slate-500">⌕</span>
+        <input id="family-search" type="search" autocomplete="off" placeholder="Search your family" class="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-slate-500">
+      </label>
+      <nav class="hidden flex-1 items-center justify-center gap-2 md:flex" aria-label="Family home">
+        <button type="button" data-view="home" class="top-nav min-h-11 rounded-xl px-5 text-sm font-bold text-cyan-900" aria-current="page">Home</button>
+        <button type="button" data-view="messages" class="top-nav min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-500 hover:bg-slate-100">Messages</button>
+        <button type="button" data-view="groups" class="top-nav min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-500 hover:bg-slate-100">Family groups</button>
+        <button type="button" data-view="live" class="top-nav min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-500 hover:bg-slate-100">Live</button>
+      </nav>
+      <div class="relative ml-auto flex shrink-0 items-center gap-2">
+        <button id="header-messages" type="button" class="hidden h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg hover:bg-slate-200 sm:flex" aria-label="Open messages">✉</button>
+        <button id="profile-menu-toggle" type="button" class="flex h-11 items-center gap-2 rounded-full p-1 pr-2 hover:bg-slate-100" aria-expanded="false" aria-haspopup="menu" aria-label="Open account menu">
+          <img id="header-photo" class="hidden h-9 w-9 rounded-full object-cover" alt="">
+          <span id="header-initial" class="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-800 font-bold text-white">F</span>
+          <span id="header-name" class="hidden max-w-32 truncate text-sm font-bold sm:block">My account</span>
+          <span aria-hidden="true" class="text-xs text-slate-500">⌄</span>
+        </button>
+        <div id="profile-menu" class="absolute right-0 top-14 z-50 hidden w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl" role="menu">
+          <p id="menu-profile-name" class="truncate px-3 pb-2 pt-2 text-sm font-bold"></p>
+          <a href="member.html?v=family-profiles-1#profile" role="menuitem" class="block min-h-11 rounded-xl px-3 py-3 text-sm hover:bg-slate-100">Manage my profile</a>
+          <a href="member.html?v=family-profiles-1#family" role="menuitem" class="block min-h-11 rounded-xl px-3 py-3 text-sm hover:bg-slate-100">Manage family members</a>
+          <a id="public-profile-link" href="#" role="menuitem" class="block min-h-11 rounded-xl px-3 py-3 text-sm hover:bg-slate-100">View my website</a>
+          <button id="logout-button" type="button" role="menuitem" class="min-h-11 w-full rounded-xl px-3 py-3 text-left text-sm text-red-700 hover:bg-red-50">Log out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="mx-auto grid max-w-[1440px] gap-5 px-3 pb-8 pt-5 sm:px-5 lg:grid-cols-[240px_minmax(0,680px)_280px] lg:items-start">
+    <aside class="hidden lg:sticky lg:top-20 lg:block" aria-label="Family shortcuts">
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-center gap-3">
+          <img id="sidebar-photo" class="hidden h-12 w-12 rounded-full object-cover" alt="">
+          <span id="sidebar-initial" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cyan-800 text-lg font-bold text-white">F</span>
+          <div class="min-w-0"><h2 id="sidebar-name" class="truncate font-bold">Family member</h2><p class="text-xs text-slate-500">Your family account</p></div>
+        </div>
+        <nav class="mt-5 grid gap-1" aria-label="Family shortcuts">
+          <button type="button" data-view="home" class="side-nav flex min-h-11 items-center gap-3 rounded-xl bg-cyan-50 px-3 text-left text-sm font-bold text-cyan-900"><span aria-hidden="true">⌂</span>Family feed</button>
+          <button type="button" data-view="messages" class="side-nav flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">✉</span>Messages</button>
+          <button type="button" data-view="groups" class="side-nav flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">◎</span>Group chats</button>
+          <button type="button" data-view="live" class="side-nav flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">◉</span>Family live</button>
+          <a href="member.html?v=family-profiles-1#profile" class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"><span aria-hidden="true">♙</span>Profile &amp; family settings</a>
+        </nav>
+        <p class="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">A private place for your family to share updates and stay connected.</p>
+      </section>
+    </aside>
+
+    <main id="family-main" class="min-w-0">
+      <p id="app-status" class="mb-4 hidden rounded-xl border p-3 text-sm" role="status" aria-live="polite"></p>
+
+      <section id="home-view" data-panel="home" class="grid min-w-0 gap-4">
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <div><h2 class="font-bold">Family stories</h2><p class="text-xs text-slate-500">Short updates disappear after 24 hours.</p></div>
+            <button id="add-story-button" type="button" class="min-h-10 rounded-full bg-cyan-50 px-4 text-sm font-bold text-cyan-900 hover:bg-cyan-100">＋ Add story</button>
+          </div>
+          <div id="stories-list" class="social-scroll flex gap-3 overflow-x-auto pb-2" aria-label="Current family stories">
+            <p class="py-3 text-sm text-slate-500">Loading stories…</p>
+          </div>
+        </section>
+        <section class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:hidden">
+          <div class="flex items-center justify-between px-1"><h2 class="text-sm font-bold">Family members</h2><span id="mobile-online-count" class="text-xs text-slate-500"></span></div>
+          <div id="mobile-family-member-list" class="social-scroll mt-2 flex gap-2 overflow-x-auto pb-1" aria-label="Family members and online status"></div>
+        </section>
+
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex items-start gap-3">
+            <img id="composer-photo" class="hidden h-11 w-11 shrink-0 rounded-full object-cover" alt="">
+            <span id="composer-initial" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cyan-800 font-bold text-white">F</span>
+            <form id="post-form" class="min-w-0 flex-1">
+              <label for="post-body" class="sr-only">Write a family update</label>
+              <textarea id="post-body" rows="3" maxlength="2000" placeholder="What would you like to share with your family?" class="w-full resize-y rounded-xl bg-slate-50 px-4 py-3 text-sm outline-none ring-cyan-700 focus:ring-2"></textarea>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                <label class="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                  <span aria-hidden="true" class="text-lg text-emerald-700">▧</span> Photo or video
+                  <input id="post-media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="sr-only">
+                </label>
+                <span id="post-limit" class="mr-auto text-xs text-slate-500">One active post per person · 5 MB photo / 15 MB video</span>
+                <button id="post-submit" type="submit" class="min-h-10 rounded-full bg-cyan-800 px-5 text-sm font-bold text-white hover:bg-cyan-900">Share</button>
+              </div>
+              <p id="post-file-name" class="mt-2 hidden truncate text-xs text-slate-500"></p>
+            </form>
+          </div>
+        </section>
+
+        <div id="family-feed" class="grid gap-4" aria-live="polite"></div>
+        <p id="feed-empty" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">No family updates yet. Share the first one.</p>
+      </section>
+
+      <section id="messages-view" data-panel="messages" class="hidden min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="grid min-h-[68vh] md:grid-cols-[minmax(13rem, .8fr)_minmax(0,1.4fr)]">
+          <aside class="border-b border-slate-200 md:border-b-0 md:border-r">
+            <div class="flex items-center justify-between gap-2 p-4">
+              <div><h2 id="conversation-heading" class="text-lg font-extrabold">Messages</h2><p class="text-xs text-slate-500">Private family conversations</p></div>
+              <button id="new-group-button" type="button" class="min-h-10 rounded-full bg-cyan-50 px-3 text-xs font-bold text-cyan-900 hover:bg-cyan-100">＋ Group</button>
+            </div>
+            <div id="conversation-list" class="social-scroll max-h-64 overflow-y-auto p-2 md:max-h-[calc(68vh-5rem)]" aria-label="Conversations"></div>
+          </aside>
+          <section class="flex min-h-[60vh] min-w-0 flex-col" aria-label="Selected conversation">
+            <div id="thread-empty" class="m-auto max-w-xs px-6 py-12 text-center">
+              <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-cyan-50 text-2xl text-cyan-900">✉</div>
+              <h3 class="mt-4 font-bold">Your family conversations</h3>
+              <p class="mt-2 text-sm leading-6 text-slate-500">Choose a family member or group, or start a new conversation.</p>
+            </div>
+            <div id="thread-panel" class="hidden min-h-[60vh] min-w-0 flex-1 flex-col">
+              <div class="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div class="min-w-0"><h3 id="thread-title" class="truncate font-bold"></h3><p id="thread-members" class="truncate text-xs text-slate-500"></p></div>
+                <button id="video-call-button" type="button" class="hidden min-h-10 shrink-0 rounded-full bg-emerald-50 px-3 text-sm font-bold text-emerald-800 hover:bg-emerald-100">▣ Video call</button>
+              </div>
+              <div id="message-list" class="social-scroll flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite"></div>
+              <form id="message-form" class="flex items-end gap-2 border-t border-slate-200 p-3">
+                <label for="message-body" class="sr-only">Write a message</label>
+                <textarea id="message-body" rows="1" maxlength="2000" placeholder="Write a message…" class="max-h-32 min-h-11 min-w-0 flex-1 resize-y rounded-2xl bg-slate-100 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-cyan-700"></textarea>
+                <button type="submit" class="min-h-11 rounded-full bg-cyan-800 px-4 text-sm font-bold text-white hover:bg-cyan-900">Send</button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="groups-view" data-panel="groups" class="hidden min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div><h2 class="text-xl font-extrabold">Family group chats</h2><p class="mt-1 text-sm text-slate-500">Make a group for the people you want to talk with.</p></div>
+          <button id="groups-create-button" type="button" class="min-h-11 rounded-full bg-cyan-800 px-4 text-sm font-bold text-white hover:bg-cyan-900">＋ Create group</button>
+        </div>
+        <div id="group-list" class="mt-4 grid gap-2"></div>
+        <p id="groups-empty" class="hidden py-8 text-center text-sm text-slate-500">You have not joined a family group yet.</p>
+      </section>
+
+      <section id="live-view" data-panel="live" class="hidden min-w-0 grid gap-4">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div><p class="text-xs font-extrabold uppercase tracking-[.18em] text-rose-700">Family live</p><h2 class="mt-1 text-xl font-extrabold">Share a moment together</h2><p class="mt-2 max-w-xl text-sm leading-6 text-slate-500">Live video is peer-to-peer and is not recorded or saved. End and delete your session before starting another.</p></div>
+            <button id="start-live-button" type="button" class="min-h-11 rounded-full bg-rose-700 px-5 text-sm font-bold text-white hover:bg-rose-800">● Start live</button>
+          </div>
+          <p id="live-status" class="mt-3 hidden rounded-xl p-3 text-sm" role="status" aria-live="polite"></p>
+          <div id="own-live-session" class="mt-4 hidden rounded-xl border border-slate-200 p-4"></div>
+        </section>
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h3 class="font-bold">Live now in your family</h3>
+          <div id="live-list" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
+          <p id="live-empty" class="py-5 text-sm text-slate-500">No one is live right now.</p>
+        </section>
+      </section>
+    </main>
+
+    <aside class="hidden lg:sticky lg:top-20 lg:grid lg:gap-4" aria-label="Family members">
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between"><h2 class="font-extrabold">Your family</h2><span id="online-count" class="text-xs text-slate-500">—</span></div>
+        <div id="family-member-list" class="mt-3 grid gap-1"></div>
+      </section>
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-5 text-slate-500 shadow-sm">
+        <p class="font-bold text-slate-700">Family privacy &amp; storage</p>
+        <p class="mt-2">Posts and messages are only available to approved family accounts. Each person has one active post; delete it to share again. Uploaded media is capped and live video is never stored.</p>
+      </section>
+    </aside>
+  </div>
+
+  <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom,0px)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,.08)] backdrop-blur md:hidden" aria-label="Mobile family home">
+    <button type="button" data-view="home" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-bold text-cyan-900"><span aria-hidden="true" class="text-lg">⌂</span>Home</button>
+    <button type="button" data-view="messages" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">✉</span>Messages</button>
+    <button type="button" data-view="groups" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">◎</span>Groups</button>
+    <button type="button" data-view="live" class="mobile-nav flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500"><span aria-hidden="true" class="text-lg">◉</span>Live</button>
+  </nav>
+
+  <dialog id="story-dialog" class="w-[min(92vw,32rem)] rounded-2xl border border-slate-200 p-0 shadow-2xl">
+    <form id="story-form" class="p-5">
+      <div class="flex items-center justify-between"><h2 class="text-lg font-extrabold">Share a family story</h2><button type="button" data-close-dialog="story-dialog" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xl" aria-label="Close">×</button></div>
+      <p class="mt-2 text-sm text-slate-500">Stories expire after 24 hours. You can delete yours sooner.</p>
+      <label for="story-body" class="sr-only">Story text</label>
+      <textarea id="story-body" rows="4" maxlength="300" placeholder="Share a short update…" class="mt-4 w-full rounded-xl bg-slate-100 p-3 text-sm outline-none focus:ring-2 focus:ring-cyan-700"></textarea>
+      <label class="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm font-bold text-slate-600 hover:bg-slate-50">Add one photo or video<input id="story-media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="sr-only"></label>
+      <p id="story-file-name" class="mt-2 hidden truncate text-xs text-slate-500"></p>
+      <p id="story-form-status" class="mt-3 hidden text-sm" role="status" aria-live="polite"></p>
+      <button type="submit" class="mt-4 min-h-11 w-full rounded-full bg-cyan-800 px-4 font-bold text-white">Share story</button>
+    </form>
+  </dialog>
+
+  <dialog id="story-viewer" class="w-[min(92vw,36rem)] overflow-hidden rounded-2xl border border-slate-200 p-0 shadow-2xl">
+    <div class="flex items-center justify-between gap-3 p-4"><div class="flex min-w-0 items-center gap-3"><img id="story-viewer-photo" class="hidden h-10 w-10 rounded-full object-cover" alt=""><span id="story-viewer-initial" class="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-800 font-bold text-white"></span><div class="min-w-0"><h2 id="story-viewer-name" class="truncate font-bold"></h2><p id="story-viewer-time" class="text-xs text-slate-500"></p></div></div><button type="button" data-close-dialog="story-viewer" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xl" aria-label="Close story">×</button></div>
+    <div id="story-viewer-media" class="max-h-[65vh] overflow-hidden bg-slate-950"></div>
+    <p id="story-viewer-body" class="whitespace-pre-wrap p-4 text-sm leading-6"></p>
+    <button id="story-delete-button" type="button" class="m-4 mt-0 hidden min-h-10 rounded-full border border-red-200 px-4 text-sm font-bold text-red-700">Delete my story</button>
+  </dialog>
+
+  <dialog id="group-dialog" class="w-[min(92vw,34rem)] rounded-2xl border border-slate-200 p-0 shadow-2xl">
+    <form id="group-form" class="p-5">
+      <div class="flex items-center justify-between"><h2 class="text-lg font-extrabold">Create a family group</h2><button type="button" data-close-dialog="group-dialog" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xl" aria-label="Close">×</button></div>
+      <label for="group-title" class="mt-4 block text-sm font-bold">Group name</label>
+      <input id="group-title" required minlength="1" maxlength="80" placeholder="For example, Weekend plans" class="mt-2 min-h-11 w-full rounded-xl bg-slate-100 px-3 text-sm outline-none focus:ring-2 focus:ring-cyan-700">
+      <fieldset class="mt-4"><legend class="text-sm font-bold">Add at least two family members</legend><div id="group-members-list" class="social-scroll mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 p-2"></div></fieldset>
+      <p id="group-form-status" class="mt-3 hidden text-sm" role="status" aria-live="polite"></p>
+      <button type="submit" class="mt-4 min-h-11 w-full rounded-full bg-cyan-800 px-4 font-bold text-white">Create group</button>
+    </form>
+  </dialog>
+
+  <dialog id="story-alert" class="w-[min(92vw,26rem)] rounded-2xl border border-slate-200 p-5 shadow-2xl">
+    <h2 class="font-extrabold">A family member is calling</h2>
+    <p id="incoming-call-label" class="mt-2 text-sm text-slate-600"></p>
+    <div class="mt-5 flex gap-3"><button id="decline-call-button" type="button" class="min-h-11 flex-1 rounded-full border border-slate-300 font-bold">Not now</button><button id="accept-call-button" type="button" class="min-h-11 flex-1 rounded-full bg-emerald-700 font-bold text-white">Accept</button></div>
+  </dialog>
+
+  <dialog id="video-call-dialog" class="w-[min(96vw,58rem)] rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-2xl">
+    <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-extrabold uppercase tracking-widest text-emerald-300">Private family video call</p><h2 id="video-call-title" class="mt-1 font-bold">Connecting…</h2></div><button id="end-video-call" type="button" class="min-h-10 rounded-full bg-red-700 px-4 text-sm font-bold">End call</button></div>
+    <p class="mt-2 text-xs text-slate-300">Peer-to-peer call, not recorded. Some networks may block calls without a relay server.</p>
+    <div class="video-stage mt-4 grid gap-3 sm:grid-cols-2"><video id="remote-video" autoplay playsinline class="aspect-video w-full rounded-xl"></video><video id="local-video" autoplay playsinline muted class="aspect-video w-full rounded-xl"></video></div>
+    <p id="call-status" class="mt-3 text-sm text-slate-300" role="status" aria-live="polite"></p>
+  </dialog>
+
+  <dialog id="live-player" class="w-[min(96vw,58rem)] rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-2xl">
+    <div class="flex items-center justify-between gap-3"><div><p id="live-badge" class="text-xs font-extrabold uppercase tracking-widest text-rose-300">Family live</p><h2 id="live-player-title" class="mt-1 font-bold">Live</h2></div><button id="leave-live-button" type="button" class="min-h-10 rounded-full border border-slate-500 px-4 text-sm font-bold">Leave live</button></div>
+    <p class="mt-2 text-xs text-slate-300">The camera stream is not recorded or saved. Peer-to-peer live may not connect on every network.</p>
+    <div class="video-stage mt-4"><video id="live-video" autoplay playsinline class="aspect-video w-full rounded-xl"></video></div>
+    <p id="live-player-status" class="mt-3 text-sm text-slate-300" role="status" aria-live="polite"></p>
+  </dialog>
+
+  <script type="module" src="../assets/family-social.js"></script>
+</body>
+</html>

@@ -116,7 +116,7 @@
     <form id="login-form" class="login-card">
       <div class="field floating-field">
         <input id="username" name="username" autocomplete="username" required placeholder=" ">
-        <label for="username">Parent Username</label>
+        <label for="username">Family username</label>
       </div>
       <div class="field select-field">
         <label for="child-name">Your name</label>
@@ -124,6 +124,7 @@
           <option value="">Enter parent username first</option>
         </select>
       </div>
+      <p id="account-options-status" class="hidden" role="status" aria-live="polite"></p>
       <div class="field floating-field">
         <input id="password" name="password" type="password" autocomplete="current-password" required placeholder=" ">
         <label for="password">Password</label>
@@ -185,7 +186,59 @@
         childSelect.append(option);
       });
     }
+
+    async function loadLinkedFamilyAccounts() {
+      const optionsStatus = document.getElementById("account-options-status");
+      try {
+        const profileParams = new URLSearchParams({
+          select: "slug,full_name,role,account_status",
+          role: "eq.member",
+          account_status: "eq.active"
+        });
+        const relationParams = new URLSearchParams({
+          select: "profile_slug,related_slug",
+          related_slug: "not.is.null"
+        });
+        const [profilesResponse, relationsResponse] = await Promise.all([
+          fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/family_profiles?${profileParams}`, {
+            headers: { apikey: window.SUPABASE_CONFIG.publishableKey }
+          }),
+          fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/family_profile_relations?${relationParams}`, {
+            headers: { apikey: window.SUPABASE_CONFIG.publishableKey }
+          })
+        ]);
+        if (!profilesResponse.ok || !relationsResponse.ok) {
+          throw new Error("The family account list could not be loaded.");
+        }
+        const profiles = await profilesResponse.json();
+        const relations = await relationsResponse.json();
+        const profilesBySlug = new Map(profiles.map((profile) => [profile.slug, profile]));
+        const addChildOption = (parent, child) => {
+          if (!parent || !child) return;
+          [parent.slug, parent.full_name].forEach((key) => {
+            const normalizedKey = key.trim().toLowerCase();
+            if (!normalizedKey) return;
+            if (!Object.prototype.hasOwnProperty.call(accountMap, normalizedKey)) accountMap[normalizedKey] = [];
+            if (!accountMap[normalizedKey].some((option) => option.slug === child.slug)) {
+              accountMap[normalizedKey].push({ name: child.full_name, slug: child.slug });
+            }
+          });
+        };
+        relations.forEach((relation) => {
+          const profile = profilesBySlug.get(relation.profile_slug);
+          const related = profilesBySlug.get(relation.related_slug);
+          addChildOption(profile, related);
+          addChildOption(related, profile);
+        });
+        updateChildOptions();
+      } catch (loadError) {
+        optionsStatus.textContent = `${loadError.message} Previously registered accounts can still sign in.`;
+        optionsStatus.classList.remove("hidden");
+      }
+    }
+
     usernameInput.addEventListener("input", updateChildOptions);
+    loadLinkedFamilyAccounts();
     if (new URLSearchParams(window.location.search).get("reason") === "session-expired") {
       error.textContent = "Your session expired. Please sign in again.";
       error.classList.remove("hidden");
@@ -280,6 +333,33 @@
           error.classList.remove("hidden");
           return;
         }
+        const inviteResponse = await fetch(
+          `${window.SUPABASE_CONFIG.url}/rest/v1/family_account_invites?profile_slug=eq.${encodeURIComponent(profileSlug)}&select=status,must_change_password&limit=1`,
+          {
+            headers: {
+              apikey: window.SUPABASE_CONFIG.publishableKey,
+              Authorization: `Bearer ${data.access_token}`
+            }
+          }
+        );
+        if (!inviteResponse.ok) {
+          const inviteError = await inviteResponse.json();
+          error.textContent = inviteError.message || "Could not verify the family account approval status.";
+          error.classList.remove("hidden");
+          return;
+        }
+        const invites = await inviteResponse.json();
+        const invite = invites[0];
+        if (invite && (invite.must_change_password || invite.status !== "approved")) {
+          accountSession.save({
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token,
+            profileSlug,
+            childName
+          });
+          window.location.replace("member-account-setup.html");
+          return;
+        }
         if (auditEnabled) {
           const auditResponse = await fetch(`${window.SUPABASE_CONFIG.url}/rest/v1/rpc/record_current_login`, {
             method: "POST",
@@ -305,7 +385,7 @@
         });
         const dashboard = profile.role === "super_admin"
           ? "super-admin.html"
-          : "member.html?v=family-profiles-1";
+          : "family-home.html";
         window.location.replace(dashboard);
       } catch {
         error.textContent = "Could not reach the family account service. Check your connection and try again.";

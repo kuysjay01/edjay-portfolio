@@ -1,0 +1,1797 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const config = window.SUPABASE_CONFIG;
+const accountSession = window.FamilyAccountSession;
+const slug = accountSession?.getProfileSlug();
+const accessToken = accountSession?.getAccessToken();
+const refreshToken = accountSession?.getRefreshToken();
+const statusBox = document.getElementById("app-status");
+const mediaBucket = "family-social-media";
+const mediaLimits = {
+  image: 5 * 1024 * 1024,
+  video: 15 * 1024 * 1024
+};
+const mediaExtensions = {
+  "image/jpeg": ["image", "jpg"],
+  "image/png": ["image", "png"],
+  "image/webp": ["image", "webp"],
+  "video/mp4": ["video", "mp4"],
+  "video/webm": ["video", "webm"]
+};
+const client = config && createClient(config.url, config.publishableKey, {
+  auth: { autoRefreshToken: true, persistSession: false, detectSessionInUrl: false },
+  realtime: { params: { eventsPerSecond: 20 } }
+});
+
+const state = {
+  profile: null,
+  profiles: [],
+  profileBySlug: new Map(),
+  onlineSlugs: new Set(),
+  conversations: [],
+  currentConversation: null,
+  messagesTimer: 0,
+  refreshTimer: 0,
+  presenceChannel: null,
+  feedTimer: 0,
+  incomingTimer: 0,
+  seenCalls: new Set(),
+  pendingCall: null,
+  call: null,
+  live: null,
+  storyBySlug: new Map()
+};
+
+function showStatus(message, isError = false) {
+  statusBox.textContent = message;
+  statusBox.classList.remove("hidden", "border-cyan-200", "bg-cyan-50", "text-cyan-950", "border-red-200", "bg-red-50", "text-red-900");
+  statusBox.classList.add(...(isError
+    ? ["border-red-200", "bg-red-50", "text-red-900"]
+    : ["border-cyan-200", "bg-cyan-50", "text-cyan-950"]));
+}
+
+function hideStatus() {
+  statusBox.classList.add("hidden");
+}
+
+function showLocalStatus(element, message, isError = false) {
+  element.textContent = message;
+  element.classList.remove("hidden", "text-cyan-800", "text-red-700");
+  element.classList.add(isError ? "text-red-700" : "text-cyan-800");
+}
+
+function makeElement(tag, classes, text) {
+  const element = document.createElement(tag);
+  if (classes) element.className = classes;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function initials(name) {
+  return String(name || "F").trim().split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase() || "F";
+}
+
+function makeAvatar(profile, size = "h-11 w-11") {
+  const avatar = makeElement("span", `${size} relative inline-flex shrink-0 items-center justify-center rounded-full bg-cyan-800 font-bold text-white`);
+  if (profile?.photo_url) {
+    const image = makeElement("img", `${size} absolute inset-0 rounded-full object-cover`);
+    image.src = profile.photo_url;
+    image.alt = "";
+    image.onerror = () => image.remove();
+    avatar.append(image);
+  }
+  avatar.append(makeElement("span", "truncate px-1 text-xs", initials(profile?.full_name)));
+  return avatar;
+}
+
+function formatTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function formatRelativeTime(value) {
+  const date = new Date(value);
+  const minutes = Math.max(0, Math.round((date.getTime() - Date.now()) / 60000));
+  if (!Number.isFinite(minutes)) return "";
+  if (Math.abs(minutes) < 1) return "just now";
+  const unit = Math.abs(minutes) < 60 ? "minute" : Math.abs(minutes) < 1440 ? "hour" : "day";
+  const amount = unit === "minute" ? minutes : unit === "hour" ? Math.round(minutes / 60) : Math.round(minutes / 1440);
+  return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(amount, unit);
+}
+
+function getProfile(profileSlug) {
+  return state.profileBySlug.get(profileSlug) || { slug: profileSlug, full_name: profileSlug.replaceAll("-", " ") };
+}
+
+function getError(error, fallback) {
+  return error?.message || fallback;
+}
+
+function setBusy(button, busy, label) {
+  if (!button.dataset.originalLabel) button.dataset.originalLabel = button.textContent;
+  button.disabled = busy;
+  button.textContent = busy ? label : button.dataset.originalLabel;
+}
+
+function openDialog(id) {
+  const dialog = document.getElementById(id);
+  if (!dialog.open) dialog.showModal();
+}
+
+function closeDialog(id) {
+  const dialog = document.getElementById(id);
+  if (dialog.open) dialog.close();
+}
+
+function setView(view) {
+  document.querySelectorAll("[data-panel]").forEach((panel) => {
+    panel.classList.toggle("hidden", panel.dataset.panel !== view);
+  });
+  document.querySelectorAll("[data-view]").forEach((button) => {
+    const active = button.dataset.view === view;
+    button.setAttribute("aria-current", active ? "page" : "false");
+    button.classList.toggle("bg-cyan-50", active);
+    button.classList.toggle("text-cyan-900", active);
+    button.classList.toggle("font-bold", active);
+  });
+  if (view === "messages" || view === "groups") loadConversations().catch((error) => showStatus(getError(error, "Could not load conversations."), true));
+  if (view === "live") loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not load live sessions."), true));
+}
+
+function showLiveStatus(message, isError = false) {
+  showLocalStatus(document.getElementById("live-status"), message, isError);
+}
+
+function encodedStoragePath(path) {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+async function signMedia(path) {
+  if (!path) return "";
+  const { data, error } = await client.storage.from(mediaBucket).createSignedUrl(path, 3600);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+async function removeMedia(path) {
+  if (!path) return;
+  const { error } = await client.storage.from(mediaBucket).remove([path]);
+  if (error) throw error;
+}
+
+function validateMedia(file) {
+  if (!file) return null;
+  const info = mediaExtensions[file.type];
+  if (!info) throw new Error("Choose a JPG, PNG, WebP, MP4, or WebM file.");
+  const [kind] = info;
+  if (file.size > mediaLimits[kind]) {
+    throw new Error(kind === "image" ? "Photos must be 5 MB or smaller." : "Videos must be 15 MB or smaller.");
+  }
+  return { kind, extension: info[1] };
+}
+
+function updateTopProfile() {
+  const profile = state.profile;
+  const photo = document.getElementById("header-photo");
+  const sidebarPhoto = document.getElementById("sidebar-photo");
+  const name = profile.full_name || "Family member";
+  document.getElementById("header-name").textContent = name;
+  document.getElementById("menu-profile-name").textContent = name;
+  document.getElementById("sidebar-name").textContent = name;
+  document.getElementById("header-initial").textContent = initials(name);
+  document.getElementById("sidebar-initial").textContent = initials(name);
+  document.getElementById("composer-initial").textContent = initials(name);
+  document.getElementById("public-profile-link").href = `profile.html?slug=${encodeURIComponent(slug)}`;
+  [photo, sidebarPhoto, document.getElementById("composer-photo")].forEach((image) => {
+    const fallback = image === photo
+      ? document.getElementById("header-initial")
+      : image === sidebarPhoto
+        ? document.getElementById("sidebar-initial")
+        : document.getElementById("composer-initial");
+    if (profile.photo_url) {
+      image.src = profile.photo_url;
+      image.alt = `${name}'s profile picture`;
+      image.classList.remove("hidden");
+      fallback.classList.add("hidden");
+      image.onerror = () => {
+        image.classList.add("hidden");
+        fallback.classList.remove("hidden");
+      };
+    } else {
+      image.removeAttribute("src");
+      image.classList.add("hidden");
+      fallback.classList.remove("hidden");
+    }
+  });
+}
+
+function renderPresence() {
+  const memberList = document.getElementById("family-member-list");
+  const mobileMemberList = document.getElementById("mobile-family-member-list");
+  memberList.replaceChildren();
+  mobileMemberList.replaceChildren();
+  const onlineCount = [...state.onlineSlugs].filter((memberSlug) => memberSlug !== slug).length;
+  document.getElementById("online-count").textContent = onlineCount ? `${onlineCount} online` : "No one else online";
+  document.getElementById("mobile-online-count").textContent = onlineCount ? `${onlineCount} online` : "";
+
+  const search = document.getElementById("family-search").value.trim().toLowerCase();
+  const filtered = state.profiles.filter((profile) =>
+    profile.slug !== slug
+    && `${profile.full_name} ${profile.nickname || ""}`.toLowerCase().includes(search));
+
+  if (!filtered.length) {
+    memberList.append(makeElement("p", "px-2 py-3 text-sm text-slate-500", search ? "No family members match." : "No other active family profiles."));
+    mobileMemberList.append(makeElement("p", "px-2 py-3 text-xs text-slate-500", search ? "No matches." : "No other members yet."));
+    return;
+  }
+
+  filtered.forEach((profile) => {
+    const online = state.onlineSlugs.has(profile.slug);
+    const row = makeElement("div", "flex min-w-0 items-center gap-2 rounded-xl p-2 hover:bg-slate-50");
+    row.append(makeAvatar(profile, "h-9 w-9"));
+    const info = makeElement("div", "min-w-0 flex-1");
+    info.append(
+      makeElement("p", "truncate text-sm font-semibold", profile.full_name),
+      makeElement("p", `text-xs ${online ? "text-emerald-700" : "text-slate-500"}`, online ? "● Online now" : "Offline")
+    );
+    const message = makeElement("button", "min-h-9 rounded-full px-3 text-xs font-bold text-cyan-900 hover:bg-cyan-50", "Message");
+    message.type = "button";
+    message.addEventListener("click", () => openDirectConversation(profile.slug).catch((error) => showStatus(getError(error, "Could not start a conversation."), true)));
+    row.append(info, message);
+    memberList.append(row);
+
+    const mobileButton = makeElement("button", "flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl p-2 text-center hover:bg-slate-50");
+    mobileButton.type = "button";
+    const mobileAvatar = makeAvatar(profile, "h-11 w-11");
+    const presenceDot = makeElement("span", `presence-dot absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${online ? "bg-emerald-500" : "bg-slate-300"}`);
+    mobileAvatar.classList.add("relative");
+    mobileAvatar.append(presenceDot);
+    mobileButton.append(mobileAvatar, makeElement("span", "w-full truncate text-[11px] font-semibold", profile.full_name));
+    mobileButton.addEventListener("click", () => openDirectConversation(profile.slug).catch((error) => showStatus(getError(error, "Could not start a conversation."), true)));
+    mobileMemberList.append(mobileButton);
+  });
+}
+
+async function loadProfiles() {
+  const { data, error } = await client
+    .from("family_profiles")
+    .select("slug,full_name,nickname,photo_url")
+    .eq("role", "member")
+    .eq("account_status", "active")
+    .not("auth_user_id", "is", null)
+    .order("full_name", { ascending: true });
+  if (error) throw error;
+  state.profiles = data || [];
+  state.profileBySlug = new Map(state.profiles.map((profile) => [profile.slug, profile]));
+  if (!state.profileBySlug.has(slug)) state.profileBySlug.set(slug, state.profile);
+  renderPresence();
+}
+
+function showProfileGate(message) {
+  accountSession?.clear();
+  window.location.replace(`login.html?reason=${encodeURIComponent(message)}`);
+}
+
+async function initializeSession() {
+  if (!config || !client || !slug || !accessToken || !refreshToken) {
+    window.location.replace("login.html");
+    return false;
+  }
+  const { data, error } = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+  if (error || !data.session) {
+    showProfileGate("session-expired");
+    return false;
+  }
+  accountSession.updateTokens(data.session.access_token, data.session.refresh_token);
+  client.auth.onAuthStateChange((_event, session) => {
+    if (session) {
+      accountSession.updateTokens(session.access_token, session.refresh_token);
+      client.realtime.setAuth(session.access_token);
+    }
+  });
+
+  const { data: profile, error: profileError } = await client
+    .from("family_profiles")
+    .select("slug,full_name,nickname,photo_url,role,account_status")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (profileError) throw profileError;
+  if (!profile) {
+    showStatus("No profile is linked to this login. Contact the Super Admin.", true);
+    return false;
+  }
+  if (profile.role === "super_admin") {
+    window.location.replace("super-admin.html");
+    return false;
+  }
+  if (profile.account_status !== "active") {
+    showProfileGate("account-disabled");
+    return false;
+  }
+  const { data: invite, error: inviteError } = await client
+    .from("family_account_invites")
+    .select("status,must_change_password")
+    .eq("profile_slug", slug)
+    .maybeSingle();
+  if (inviteError) throw inviteError;
+  if (invite && (invite.status !== "approved" || invite.must_change_password)) {
+    window.location.replace("member-account-setup.html");
+    return false;
+  }
+  state.profile = profile;
+  updateTopProfile();
+  return true;
+}
+
+function subscribePresence() {
+  const channel = client.channel("family-presence", {
+    config: { private: true, presence: { key: slug } }
+  });
+  channel.on("presence", { event: "sync" }, () => {
+    const next = new Set(Object.keys(channel.presenceState()));
+    state.onlineSlugs = next;
+    renderPresence();
+  });
+  channel.subscribe(async (subscriptionStatus) => {
+    if (subscriptionStatus === "SUBSCRIBED") {
+      const { error } = await channel.track({
+        slug,
+        full_name: state.profile.full_name,
+        photo_url: state.profile.photo_url,
+        online_at: new Date().toISOString()
+      });
+      if (error) showStatus(getError(error, "Could not share your online status."), true);
+    } else if (subscriptionStatus === "CHANNEL_ERROR" || subscriptionStatus === "TIMED_OUT") {
+      showStatus("Family presence is temporarily unavailable. Refresh the page to reconnect.", true);
+    }
+  });
+  state.presenceChannel = channel;
+}
+
+async function loadFeed() {
+  const { data: posts, error } = await client
+    .from("family_posts")
+    .select("id,profile_slug,body,media_path,media_type,created_at,updated_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  const ids = (posts || []).map((post) => post.id);
+  let reactions = [];
+  if (ids.length) {
+    const { data, error: reactionsError } = await client
+      .from("family_post_reactions")
+      .select("post_id,profile_slug")
+      .in("post_id", ids);
+    if (reactionsError) throw reactionsError;
+    reactions = data || [];
+  }
+  const reactionsByPost = new Map();
+  reactions.forEach((reaction) => {
+    if (!reactionsByPost.has(reaction.post_id)) reactionsByPost.set(reaction.post_id, []);
+    reactionsByPost.get(reaction.post_id).push(reaction.profile_slug);
+  });
+  renderFeed(posts || [], reactionsByPost);
+}
+
+async function makePostMedia(path, mediaType) {
+  const url = await signMedia(path);
+  if (mediaType === "video") {
+    const video = makeElement("video", "mt-3 max-h-[32rem] w-full rounded-xl bg-slate-950");
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.src = url;
+    return video;
+  }
+  const image = makeElement("img", "mt-3 max-h-[34rem] w-full rounded-xl bg-slate-100 object-contain");
+  image.src = url;
+  image.alt = "Family post attachment";
+  image.loading = "lazy";
+  return image;
+}
+
+function renderComposer(ownPost) {
+  const disabled = Boolean(ownPost);
+  const textarea = document.getElementById("post-body");
+  const file = document.getElementById("post-media");
+  const submit = document.getElementById("post-submit");
+  textarea.disabled = disabled;
+  file.disabled = disabled;
+  submit.disabled = disabled;
+  submit.classList.toggle("opacity-50", disabled);
+  submit.textContent = disabled ? "Post already shared" : "Share";
+  document.getElementById("post-limit").textContent = disabled
+    ? "Delete your current post below to unlock another."
+    : "One active post per person · 5 MB photo / 15 MB video";
+  textarea.placeholder = disabled
+    ? "Delete your current post to share something new."
+    : "What would you like to share with your family?";
+}
+
+function renderFeed(posts, reactionsByPost) {
+  const feed = document.getElementById("family-feed");
+  feed.replaceChildren();
+  document.getElementById("feed-empty").classList.toggle("hidden", posts.length > 0);
+  const ownPost = posts.find((post) => post.profile_slug === slug);
+  renderComposer(ownPost);
+
+  posts.forEach((post) => {
+    const profile = getProfile(post.profile_slug);
+    const reactions = reactionsByPost.get(post.id) || [];
+    const liked = reactions.includes(slug);
+    const article = makeElement("article", "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm");
+    const header = makeElement("div", "flex items-start gap-3");
+    header.append(makeAvatar(profile));
+    const identity = makeElement("div", "min-w-0 flex-1");
+    identity.append(
+      makeElement("p", "truncate font-bold", profile.full_name),
+      makeElement("p", "text-xs text-slate-500", formatTime(post.created_at))
+    );
+    header.append(identity);
+    if (post.profile_slug === slug) {
+      const actions = makeElement("div", "flex gap-1");
+      const edit = makeElement("button", "min-h-9 rounded-lg px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100", "Edit");
+      edit.type = "button";
+      edit.addEventListener("click", () => editPost(post));
+      const remove = makeElement("button", "min-h-9 rounded-lg px-3 text-xs font-semibold text-red-700 hover:bg-red-50", "Delete");
+      remove.type = "button";
+      remove.addEventListener("click", () => deletePost(post, remove));
+      actions.append(edit, remove);
+      header.append(actions);
+    }
+    article.append(header);
+    if (post.body) article.append(makeElement("p", "mt-3 whitespace-pre-wrap break-words text-sm leading-6", post.body));
+    if (post.media_path) {
+      makePostMedia(post.media_path, post.media_type)
+        .then((media) => article.append(media))
+        .catch((error) => article.append(makeElement("p", "mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900", `The attachment could not be loaded: ${getError(error, "access denied")}`)));
+    }
+    const footer = makeElement("div", "mt-3 flex items-center justify-between border-t border-slate-100 pt-3");
+    const reactionCount = reactions.length ? `${reactions.length} ${reactions.length === 1 ? "love" : "loves"}` : "Be the first to react";
+    footer.append(makeElement("span", "text-xs text-slate-500", reactionCount));
+    const react = makeElement("button", `min-h-10 rounded-full px-4 text-sm font-bold ${liked ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-slate-100"}`, liked ? "♥ Loved" : "♡ Love");
+    react.type = "button";
+    react.addEventListener("click", () => toggleReaction(post, react));
+    footer.append(react);
+    article.append(footer);
+    feed.append(article);
+  });
+}
+
+async function toggleReaction(post, button) {
+  button.disabled = true;
+  try {
+    const { data: existing, error: lookupError } = await client
+      .from("family_post_reactions")
+      .select("post_id")
+      .eq("post_id", post.id)
+      .eq("profile_slug", slug)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    const result = existing
+      ? await client.from("family_post_reactions").delete().eq("post_id", post.id).eq("profile_slug", slug)
+      : await client.from("family_post_reactions").insert({ post_id: post.id, profile_slug: slug });
+    if (result.error) throw result.error;
+    await loadFeed();
+  } catch (error) {
+    showStatus(getError(error, "Could not update your reaction."), true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function uploadFile(file, folder) {
+  const media = validateMedia(file);
+  if (!media) return null;
+  const path = `${slug}/${folder}-${crypto.randomUUID()}.${media.extension}`;
+  const { error } = await client.storage.from(mediaBucket).upload(path, file, {
+    contentType: file.type,
+    cacheControl: "60",
+    upsert: false
+  });
+  if (error) throw error;
+  return { path, mediaType: media.kind };
+}
+
+document.getElementById("post-media").addEventListener("change", (event) => {
+  const file = event.currentTarget.files[0];
+  const label = document.getElementById("post-file-name");
+  if (!file) {
+    label.classList.add("hidden");
+    return;
+  }
+  try {
+    validateMedia(file);
+    label.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+    label.classList.remove("hidden");
+  } catch (error) {
+    event.currentTarget.value = "";
+    label.classList.add("hidden");
+    showStatus(error.message, true);
+  }
+});
+
+document.getElementById("post-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = document.getElementById("post-submit");
+  const body = document.getElementById("post-body").value.trim();
+  const file = document.getElementById("post-media").files[0];
+  if (!body && !file) {
+    showStatus("Write a message or add one photo or video.", true);
+    return;
+  }
+  setBusy(button, true, "Sharing…");
+  let uploadedMedia = null;
+  try {
+    if (file) uploadedMedia = await uploadFile(file, "post");
+    const { error } = await client.from("family_posts").insert({
+      profile_slug: slug,
+      body,
+      media_path: uploadedMedia?.path || null,
+      media_type: uploadedMedia?.mediaType || null
+    });
+    if (error) throw error;
+    document.getElementById("post-body").value = "";
+    document.getElementById("post-media").value = "";
+    document.getElementById("post-file-name").classList.add("hidden");
+    await loadFeed();
+    showStatus("Your update has been shared with the family.");
+  } catch (error) {
+    if (uploadedMedia) {
+      try {
+        await removeMedia(uploadedMedia.path);
+      } catch (cleanupError) {
+        showStatus(`${getError(error, "Could not share your update.")} The uploaded file also needs cleanup: ${getError(cleanupError, "removal failed")}`, true);
+        return;
+      }
+    }
+    showStatus(getError(error, "Could not share your update. If you already have a post, delete it before sharing again."), true);
+  } finally {
+    setBusy(button, false, "");
+    renderComposer(null);
+  }
+});
+
+async function deletePost(post, button) {
+  if (!window.confirm("Delete this post and its uploaded file? This unlocks your next post.")) return;
+  setBusy(button, true, "Deleting…");
+  try {
+    if (post.media_path) await removeMedia(post.media_path);
+    const { error } = await client.from("family_posts").delete().eq("id", post.id).eq("profile_slug", slug);
+    if (error) throw error;
+    await loadFeed();
+    showStatus("Your post was deleted. You can share another update now.");
+  } catch (error) {
+    showStatus(getError(error, "Could not delete the post. Your current post is still saved."), true);
+  } finally {
+    setBusy(button, false, "");
+  }
+}
+
+async function editPost(post) {
+  const body = window.prompt("Edit the text of your post:", post.body);
+  if (body === null) return;
+  const nextBody = body.trim();
+  if (!nextBody && !post.media_path) {
+    showStatus("A post must contain text or a photo/video.", true);
+    return;
+  }
+  if (nextBody.length > 2000) {
+    showStatus("A post can contain up to 2,000 characters.", true);
+    return;
+  }
+  try {
+    const { error } = await client.from("family_posts").update({ body: nextBody, updated_at: new Date().toISOString() }).eq("id", post.id).eq("profile_slug", slug);
+    if (error) throw error;
+    await loadFeed();
+    showStatus("Your post was updated.");
+  } catch (error) {
+    showStatus(getError(error, "Could not edit your post."), true);
+  }
+}
+
+async function loadStories() {
+  const { data, error } = await client
+    .from("family_stories")
+    .select("profile_slug,body,media_path,media_type,created_at,expires_at")
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  state.storyBySlug = new Map((data || []).map((story) => [story.profile_slug, story]));
+  renderStories(data || []);
+}
+
+function renderStories(stories) {
+  const list = document.getElementById("stories-list");
+  list.replaceChildren();
+  const ownStory = stories.find((story) => story.profile_slug === slug);
+  const addStoryButton = document.getElementById("add-story-button");
+  addStoryButton.textContent = ownStory ? "Your story" : "＋ Add story";
+  addStoryButton.setAttribute("aria-label", ownStory ? "View your story" : "Add a family story");
+  addStoryButton.onclick = () => ownStory ? showStory(ownStory) : openDialog("story-dialog");
+  const add = makeElement("button", "story-card flex min-h-32 shrink-0 flex-col items-center justify-center rounded-2xl border border-dashed border-cyan-300 bg-cyan-50 p-3 text-center text-xs font-bold text-cyan-900 hover:bg-cyan-100", ownStory ? "Your story" : "＋ Add story");
+  add.type = "button";
+  add.addEventListener("click", () => ownStory ? showStory(ownStory) : openDialog("story-dialog"));
+  list.append(add);
+
+  stories.filter((story) => story.profile_slug !== slug).forEach((story) => {
+    const profile = getProfile(story.profile_slug);
+    const card = makeElement("button", "story-card relative flex min-h-32 shrink-0 flex-col items-center justify-end overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-cyan-100 to-slate-100 p-3 text-center hover:brightness-95");
+    card.type = "button";
+    card.setAttribute("aria-label", `View ${profile.full_name}'s story`);
+    if (story.media_path) {
+      signMedia(story.media_path).then((url) => {
+        const image = makeElement("img", "absolute inset-0 h-full w-full object-cover opacity-70");
+        image.src = url;
+        image.alt = "";
+        image.onerror = () => image.remove();
+        card.prepend(image);
+      }).catch((error) => showStatus(getError(error, "Could not load a story attachment."), true));
+    }
+    const avatar = makeAvatar(profile, "h-11 w-11");
+    avatar.classList.add("relative", "z-10", "ring-2", "ring-white");
+    const name = makeElement("span", "relative z-10 mt-2 line-clamp-2 text-xs font-bold text-slate-900");
+    name.textContent = profile.full_name;
+    card.append(avatar, name);
+    card.addEventListener("click", () => showStory(story));
+    list.append(card);
+  });
+}
+
+async function showStory(story) {
+  const profile = getProfile(story.profile_slug);
+  document.getElementById("story-viewer-name").textContent = profile.full_name;
+  document.getElementById("story-viewer-time").textContent = formatRelativeTime(story.created_at);
+  document.getElementById("story-viewer-body").textContent = story.body || "";
+  document.getElementById("story-viewer-initial").textContent = initials(profile.full_name);
+  const photo = document.getElementById("story-viewer-photo");
+  if (profile.photo_url) {
+    photo.src = profile.photo_url;
+    photo.classList.remove("hidden");
+  } else {
+    photo.classList.add("hidden");
+  }
+  const mediaBox = document.getElementById("story-viewer-media");
+  mediaBox.replaceChildren();
+  if (story.media_path) {
+    try {
+      const url = await signMedia(story.media_path);
+      const media = story.media_type === "video"
+        ? makeElement("video", "max-h-[65vh] w-full")
+        : makeElement("img", "max-h-[65vh] w-full object-contain");
+      media.src = url;
+      if (story.media_type === "video") {
+        media.controls = true;
+        media.playsInline = true;
+      } else {
+        media.alt = `${profile.full_name}'s story`;
+      }
+      mediaBox.append(media);
+    } catch (error) {
+      showStatus(getError(error, "Could not load this story."), true);
+    }
+  }
+  const deleteButton = document.getElementById("story-delete-button");
+  deleteButton.classList.toggle("hidden", story.profile_slug !== slug);
+  deleteButton.onclick = () => deleteStory(story, deleteButton);
+  openDialog("story-viewer");
+}
+
+async function deleteStory(story, button) {
+  if (!window.confirm("Delete your story and its uploaded file?")) return;
+  setBusy(button, true, "Deleting…");
+  try {
+    if (story.media_path) await removeMedia(story.media_path);
+    const { error } = await client.from("family_stories").delete().eq("profile_slug", slug);
+    if (error) throw error;
+    closeDialog("story-viewer");
+    await loadStories();
+    showStatus("Your story was deleted.");
+  } catch (error) {
+    showStatus(getError(error, "Could not delete your story."), true);
+  } finally {
+    setBusy(button, false, "");
+  }
+}
+
+document.getElementById("stories-list").addEventListener("click", (event) => {
+  if (event.target.closest("button")?.textContent.includes("Add story")) openDialog("story-dialog");
+});
+
+document.getElementById("story-media").addEventListener("change", (event) => {
+  const file = event.currentTarget.files[0];
+  const label = document.getElementById("story-file-name");
+  if (!file) {
+    label.classList.add("hidden");
+    return;
+  }
+  try {
+    validateMedia(file);
+    label.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+    label.classList.remove("hidden");
+  } catch (error) {
+    event.currentTarget.value = "";
+    label.classList.add("hidden");
+    showLocalStatus(document.getElementById("story-form-status"), error.message, true);
+  }
+});
+
+document.getElementById("story-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const body = document.getElementById("story-body").value.trim();
+  const file = document.getElementById("story-media").files[0];
+  const localStatus = document.getElementById("story-form-status");
+  if (!body && !file) {
+    showLocalStatus(localStatus, "Write a short update or add a photo/video.", true);
+    return;
+  }
+  if (body.length > 300) {
+    showLocalStatus(localStatus, "A story can contain up to 300 characters.", true);
+    return;
+  }
+  setBusy(button, true, "Sharing…");
+  let newMedia = null;
+  try {
+    const { data: oldStory, error: oldStoryError } = await client
+      .from("family_stories")
+      .select("media_path,expires_at")
+      .eq("profile_slug", slug)
+      .maybeSingle();
+    if (oldStoryError) throw oldStoryError;
+    if (oldStory && new Date(oldStory.expires_at) > new Date()) {
+      throw new Error("Delete your current story before sharing another.");
+    }
+    if (file) newMedia = await uploadFile(file, "story");
+    const createdAt = new Date();
+    const { error } = await client.from("family_stories").upsert({
+      profile_slug: slug,
+      body,
+      media_path: newMedia?.path || null,
+      media_type: newMedia?.mediaType || null,
+      created_at: createdAt.toISOString(),
+      expires_at: new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString()
+    }, { onConflict: "profile_slug" });
+    if (error) throw error;
+    if (oldStory?.media_path) {
+      try {
+        await removeMedia(oldStory.media_path);
+      } catch (cleanupError) {
+        showStatus(`Story shared, but an older expired file could not be removed: ${getError(cleanupError, "removal failed")}`, true);
+      }
+    }
+    form.reset();
+    document.getElementById("story-file-name").classList.add("hidden");
+    closeDialog("story-dialog");
+    await loadStories();
+    showStatus("Your family story is live for 24 hours.");
+  } catch (error) {
+    if (newMedia) {
+      try {
+        await removeMedia(newMedia.path);
+      } catch (cleanupError) {
+        showLocalStatus(localStatus, `${getError(error, "Could not share your story.")} The uploaded file needs cleanup: ${getError(cleanupError, "removal failed")}`, true);
+        return;
+      }
+    }
+    showLocalStatus(localStatus, getError(error, "Could not share your story."), true);
+  } finally {
+    setBusy(button, false, "");
+  }
+});
+
+async function conversationMembers(conversationId) {
+  const { data, error } = await client
+    .from("family_conversation_members")
+    .select("profile_slug")
+    .eq("conversation_id", conversationId);
+  if (error) throw error;
+  return data || [];
+}
+
+function conversationName(conversation) {
+  if (conversation.is_group) return conversation.title;
+  const other = (conversation.memberSlugs || []).find((memberSlug) => memberSlug !== slug);
+  return other ? getProfile(other).full_name : "Family conversation";
+}
+
+async function loadConversations() {
+  const { data, error } = await client
+    .from("family_conversations")
+    .select("id,title,is_group,created_by,created_at")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  const conversations = data || [];
+  await Promise.all(conversations.map(async (conversation) => {
+    const members = await conversationMembers(conversation.id);
+    conversation.memberSlugs = members.map((member) => member.profile_slug);
+  }));
+  if (conversations.length) {
+    const ids = conversations.map((conversation) => conversation.id);
+    const { data: recentMessages, error: messagesError } = await client
+      .from("family_messages")
+      .select("conversation_id,body,created_at,sender_profile_slug")
+      .in("conversation_id", ids)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (messagesError) throw messagesError;
+    const lastMessageByConversation = new Map();
+    (recentMessages || []).forEach((message) => {
+      if (!lastMessageByConversation.has(message.conversation_id)) lastMessageByConversation.set(message.conversation_id, message);
+    });
+    conversations.forEach((conversation) => {
+      conversation.lastMessage = lastMessageByConversation.get(conversation.id) || null;
+    });
+  }
+  state.conversations = conversations;
+  renderConversations();
+}
+
+function renderConversations() {
+  const list = document.getElementById("conversation-list");
+  const groupList = document.getElementById("group-list");
+  list.replaceChildren();
+  groupList.replaceChildren();
+  const groupConversations = state.conversations.filter((conversation) => conversation.is_group);
+  document.getElementById("groups-empty").classList.toggle("hidden", groupConversations.length > 0);
+
+  state.conversations.forEach((conversation) => {
+    const name = conversationName(conversation);
+    const last = conversation.lastMessage;
+    const button = makeElement("button", "flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-100");
+    button.type = "button";
+    const otherSlug = (conversation.memberSlugs || []).find((memberSlug) => memberSlug !== slug);
+    const profile = conversation.is_group
+      ? { full_name: initials(name), photo_url: "" }
+      : getProfile(otherSlug);
+    button.append(makeAvatar(profile, "h-10 w-10"));
+    const copy = makeElement("span", "min-w-0 flex-1");
+    copy.append(
+      makeElement("span", "block truncate text-sm font-bold", name),
+      makeElement("span", "block truncate text-xs text-slate-500", last ? `${getProfile(last.sender_profile_slug).full_name}: ${last.body}` : "No messages yet")
+    );
+    const presence = !conversation.is_group && state.onlineSlugs.has(otherSlug)
+      ? makeElement("span", "h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500")
+      : null;
+    button.append(copy);
+    if (presence) button.append(presence);
+    button.addEventListener("click", () => openConversation(conversation).catch((error) => showStatus(getError(error, "Could not open this conversation."), true)));
+    list.append(button);
+
+    if (conversation.is_group) {
+      const groupButton = makeElement("button", "flex min-h-16 items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:bg-slate-50");
+      groupButton.type = "button";
+      groupButton.append(makeAvatar(profile, "h-11 w-11"));
+      const groupCopy = makeElement("span", "min-w-0 flex-1");
+      groupCopy.append(
+        makeElement("span", "block truncate font-bold", name),
+        makeElement("span", "block text-xs text-slate-500", `${conversation.memberSlugs.length} family members`)
+      );
+      groupButton.append(groupCopy, makeElement("span", "text-cyan-800", "›"));
+      groupButton.addEventListener("click", () => openConversation(conversation).catch((error) => showStatus(getError(error, "Could not open this group."), true)));
+      groupList.append(groupButton);
+    }
+  });
+}
+
+async function createConversation({ title = null, isGroup = false, members }) {
+  const id = crypto.randomUUID();
+  const { error: conversationError } = await client.from("family_conversations").insert({
+    id,
+    created_by: slug,
+    title,
+    is_group: isGroup
+  });
+  if (conversationError) throw conversationError;
+  const memberRows = [...new Set([slug, ...members])].map((profile_slug) => ({
+    conversation_id: id,
+    profile_slug
+  }));
+  const { error: memberError } = await client.from("family_conversation_members").insert(memberRows);
+  if (memberError) {
+    const { error: cleanupError } = await client.from("family_conversations").delete().eq("id", id).eq("created_by", slug);
+    if (cleanupError) throw new Error(`${memberError.message} The empty conversation could not be cleaned up: ${cleanupError.message}`);
+    throw memberError;
+  }
+  await loadConversations();
+  const conversation = state.conversations.find((item) => item.id === id);
+  if (!conversation) throw new Error("The conversation was created but could not be loaded.");
+  return conversation;
+}
+
+async function openDirectConversation(otherSlug) {
+  if (!otherSlug || otherSlug === slug) return;
+  const existing = state.conversations.find((conversation) =>
+    !conversation.is_group
+    && conversation.memberSlugs?.length === 2
+    && conversation.memberSlugs.includes(slug)
+    && conversation.memberSlugs.includes(otherSlug));
+  const conversation = existing || await createConversation({ members: [otherSlug] });
+  setView("messages");
+  await openConversation(conversation);
+}
+
+async function openConversation(conversation) {
+  state.currentConversation = conversation;
+  document.getElementById("thread-empty").classList.add("hidden");
+  document.getElementById("thread-panel").classList.remove("hidden");
+  document.getElementById("thread-panel").classList.add("flex");
+  document.getElementById("thread-title").textContent = conversationName(conversation);
+  const names = (conversation.memberSlugs || []).map((memberSlug) => getProfile(memberSlug).full_name);
+  document.getElementById("thread-members").textContent = names.join(", ");
+  document.getElementById("video-call-button").classList.toggle("hidden", conversation.is_group || names.length !== 2);
+  await loadMessages();
+  window.clearInterval(state.messagesTimer);
+  state.messagesTimer = window.setInterval(() => {
+    if (state.currentConversation?.id === conversation.id) {
+      loadMessages().catch((error) => showStatus(getError(error, "Could not refresh messages."), true));
+    }
+  }, 4000);
+}
+
+async function loadMessages() {
+  const conversation = state.currentConversation;
+  if (!conversation) return;
+  const { data, error } = await client
+    .from("family_messages")
+    .select("id,conversation_id,sender_profile_slug,body,created_at,edited_at")
+    .eq("conversation_id", conversation.id)
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (error) throw error;
+  const list = document.getElementById("message-list");
+  const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  list.replaceChildren();
+  (data || []).forEach((message) => {
+    const mine = message.sender_profile_slug === slug;
+    const row = makeElement("div", `flex ${mine ? "justify-end" : "justify-start"}`);
+    const bubble = makeElement("article", `max-w-[88%] rounded-2xl px-3 py-2 ${mine ? "bg-cyan-800 text-white" : "bg-slate-100 text-slate-900"}`);
+    if (!mine) bubble.append(makeElement("p", "mb-1 text-xs font-bold text-cyan-900", getProfile(message.sender_profile_slug).full_name));
+    bubble.append(makeElement("p", "whitespace-pre-wrap break-words text-sm leading-5", message.body));
+    bubble.append(makeElement("p", `mt-1 text-[10px] ${mine ? "text-cyan-100" : "text-slate-500"}`, `${formatTime(message.created_at)}${message.edited_at ? " · edited" : ""}`));
+    if (mine) {
+      const controls = makeElement("div", "mt-1 flex justify-end gap-2");
+      const edit = makeElement("button", `text-xs underline ${mine ? "text-cyan-100" : "text-slate-500"}`, "Edit");
+      edit.type = "button";
+      edit.addEventListener("click", () => editMessage(message));
+      const remove = makeElement("button", `text-xs underline ${mine ? "text-cyan-100" : "text-slate-500"}`, "Delete");
+      remove.type = "button";
+      remove.addEventListener("click", () => deleteMessage(message));
+      controls.append(edit, remove);
+      bubble.append(controls);
+    }
+    row.append(bubble);
+    list.append(row);
+  });
+  if (wasNearBottom || !data?.length) list.scrollTop = list.scrollHeight;
+}
+
+async function editMessage(message) {
+  const next = window.prompt("Edit your message:", message.body);
+  if (next === null) return;
+  const body = next.trim();
+  if (!body || body.length > 2000) {
+    showStatus("A message must contain between 1 and 2,000 characters.", true);
+    return;
+  }
+  const { error } = await client.from("family_messages")
+    .update({ body, edited_at: new Date().toISOString() })
+    .eq("id", message.id)
+    .eq("sender_profile_slug", slug);
+  if (error) {
+    showStatus(getError(error, "Could not edit your message."), true);
+    return;
+  }
+  await loadMessages();
+}
+
+async function deleteMessage(message) {
+  if (!window.confirm("Delete this message?")) return;
+  const { error } = await client.from("family_messages")
+    .delete()
+    .eq("id", message.id)
+    .eq("sender_profile_slug", slug);
+  if (error) {
+    showStatus(getError(error, "Could not delete your message."), true);
+    return;
+  }
+  await loadMessages();
+}
+
+document.getElementById("message-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const conversation = state.currentConversation;
+  const field = document.getElementById("message-body");
+  const body = field.value.trim();
+  if (!conversation || !body) return;
+  if (body.length > 2000) {
+    showStatus("A message can contain up to 2,000 characters.", true);
+    return;
+  }
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  setBusy(button, true, "Sending…");
+  try {
+    const { error } = await client.from("family_messages").insert({
+      conversation_id: conversation.id,
+      sender_profile_slug: slug,
+      body
+    });
+    if (error) throw error;
+    field.value = "";
+    await loadMessages();
+    await loadConversations();
+  } catch (error) {
+    showStatus(getError(error, "Could not send the message."), true);
+  } finally {
+    setBusy(button, false, "");
+  }
+});
+
+function renderGroupChoices() {
+  const list = document.getElementById("group-members-list");
+  list.replaceChildren();
+  state.profiles.filter((profile) => profile.slug !== slug).forEach((profile) => {
+    const label = makeElement("label", "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-slate-50");
+    const input = makeElement("input", "h-4 w-4 accent-cyan-800");
+    input.type = "checkbox";
+    input.name = "group-member";
+    input.value = profile.slug;
+    label.append(input, makeAvatar(profile, "h-8 w-8"), makeElement("span", "truncate text-sm", profile.full_name));
+    list.append(label);
+  });
+  if (!list.children.length) list.append(makeElement("p", "p-3 text-sm text-slate-500", "No other active family members have accounts yet."));
+}
+
+function openGroupDialog() {
+  renderGroupChoices();
+  document.getElementById("group-form").reset();
+  document.getElementById("group-form-status").classList.add("hidden");
+  openDialog("group-dialog");
+}
+
+document.getElementById("new-group-button").addEventListener("click", openGroupDialog);
+document.getElementById("groups-create-button").addEventListener("click", openGroupDialog);
+document.getElementById("group-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const title = document.getElementById("group-title").value.trim();
+  const members = [...form.querySelectorAll('input[name="group-member"]:checked')].map((input) => input.value);
+  if (!title || title.length > 80 || members.length < 2) {
+    showLocalStatus(document.getElementById("group-form-status"), "Choose a group name and at least two family members.", true);
+    return;
+  }
+  setBusy(button, true, "Creating…");
+  try {
+    const conversation = await createConversation({ title, isGroup: true, members });
+    closeDialog("group-dialog");
+    setView("messages");
+    await openConversation(conversation);
+    showStatus(`${title} was created.`);
+  } catch (error) {
+    showLocalStatus(document.getElementById("group-form-status"), getError(error, "Could not create the group."), true);
+  } finally {
+    setBusy(button, false, "");
+  }
+});
+
+async function subscribeChannel(channel) {
+  return await new Promise((resolve, reject) => {
+    let settled = false;
+    channel.subscribe((subscriptionStatus) => {
+      if (subscriptionStatus === "SUBSCRIBED" && !settled) {
+        settled = true;
+        resolve();
+      } else if ((subscriptionStatus === "CHANNEL_ERROR" || subscriptionStatus === "TIMED_OUT") && !settled) {
+        settled = true;
+        reject(new Error("Could not connect to family real-time services."));
+      }
+    });
+  });
+}
+
+async function sendBroadcast(channel, payload) {
+  const result = await channel.send({ type: "broadcast", event: "signal", payload });
+  if (result !== "ok") throw new Error("The live connection signal could not be sent.");
+}
+
+function setCallStatus(message) {
+  document.getElementById("call-status").textContent = message;
+}
+
+function closePeerConnection(call) {
+  if (call?.peer) {
+    call.peer.onicecandidate = null;
+    call.peer.ontrack = null;
+    call.peer.close();
+    call.peer = null;
+  }
+  call?.localStream?.getTracks().forEach((track) => track.stop());
+  if (call) call.localStream = null;
+  document.getElementById("local-video").srcObject = null;
+  document.getElementById("remote-video").srcObject = null;
+}
+
+async function sendCallSignal(kind, data = {}) {
+  if (!state.call?.channel) return;
+  await sendBroadcast(state.call.channel, { from: slug, kind, ...data });
+}
+
+async function setupCallPeer(call) {
+  if (call.peer) return call.peer;
+  const peer = new RTCPeerConnection({
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+  });
+  call.peer = peer;
+  call.pendingIce = call.pendingIce || [];
+  call.localStream.getTracks().forEach((track) => peer.addTrack(track, call.localStream));
+  peer.ontrack = (event) => {
+    document.getElementById("remote-video").srcObject = event.streams[0];
+  };
+  peer.onicecandidate = (event) => {
+    if (event.candidate) sendCallSignal("ice", { candidate: event.candidate.toJSON() })
+      .catch((error) => setCallStatus(getError(error, "Could not send connection data.")));
+  };
+  peer.onconnectionstatechange = () => {
+    if (peer.connectionState === "connected") setCallStatus("Connected securely peer-to-peer.");
+    if (peer.connectionState === "failed") setCallStatus("This network could not establish a peer-to-peer call. End and try another network.");
+  };
+  return peer;
+}
+
+async function applyCallSignal(payload) {
+  const call = state.call;
+  if (!call || payload.from === slug) return;
+  if (payload.kind === "hangup") {
+    await finishVideoCall(false);
+    return;
+  }
+  if (payload.kind === "offer" && call.role === "callee") {
+    const peer = await setupCallPeer(call);
+    await peer.setRemoteDescription(new RTCSessionDescription(payload.description));
+    for (const candidate of call.pendingIce.splice(0)) await peer.addIceCandidate(candidate);
+    const answer = await peer.createAnswer();
+    await peer.setLocalDescription(answer);
+    await sendCallSignal("answer", { description: peer.localDescription });
+    await client.from("family_video_calls").update({ status: "active" }).eq("id", call.id);
+    setCallStatus("Connecting your video…");
+    return;
+  }
+  if (payload.kind === "answer" && call.role === "caller" && call.peer) {
+    await call.peer.setRemoteDescription(new RTCSessionDescription(payload.description));
+    for (const candidate of call.pendingIce.splice(0)) await call.peer.addIceCandidate(candidate);
+    await client.from("family_video_calls").update({ status: "active" }).eq("id", call.id);
+    setCallStatus("Connecting your video…");
+    return;
+  }
+  if (payload.kind === "ice" && payload.candidate) {
+    const candidate = new RTCIceCandidate(payload.candidate);
+    if (call.peer?.remoteDescription) await call.peer.addIceCandidate(candidate);
+    else call.pendingIce.push(candidate);
+  }
+}
+
+function attachCallChannel(call) {
+  const channel = client.channel(`family-call:${call.id}`, { config: { private: true } });
+  channel.on("broadcast", { event: "signal" }, ({ payload }) => {
+    applyCallSignal(payload).catch((error) => setCallStatus(getError(error, "Could not connect the call.")));
+  });
+  call.channel = channel;
+  return subscribeChannel(channel);
+}
+
+async function monitorCall(call) {
+  window.clearInterval(call.monitor);
+  call.monitor = window.setInterval(async () => {
+    if (state.call !== call) return;
+    const { data, error } = await client.from("family_video_calls").select("status,created_at").eq("id", call.id).maybeSingle();
+    if (error) {
+      setCallStatus(getError(error, "Could not check the call status."));
+      return;
+    }
+    if (!data || data.status === "ended") {
+      await finishVideoCall(false);
+      return;
+    }
+    if (call.role === "caller" && data.status === "accepted" && !call.offerCreated) {
+      call.offerCreated = true;
+      try {
+        const peer = await setupCallPeer(call);
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+        await sendCallSignal("offer", { description: peer.localDescription });
+        setCallStatus("Calling your family member…");
+      } catch (error) {
+        setCallStatus(getError(error, "Could not start the video call."));
+      }
+    }
+    if (call.role === "caller" && data.status === "ringing" && Date.now() - new Date(data.created_at).getTime() > 60000) {
+      await finishVideoCall(true);
+    }
+  }, 1500);
+}
+
+async function prepareCall(callRow, role, stream) {
+  const call = {
+    id: callRow.id,
+    conversationId: callRow.conversation_id,
+    role,
+    localStream: stream,
+    peer: null,
+    pendingIce: [],
+    offerCreated: false,
+    channel: null,
+    monitor: 0
+  };
+  state.call = call;
+  document.getElementById("video-call-title").textContent = role === "caller"
+    ? `Calling ${getProfile(callRow.callee_profile_slug).full_name}`
+    : `Video call with ${getProfile(callRow.caller_profile_slug).full_name}`;
+  document.getElementById("local-video").srcObject = stream;
+  document.getElementById("remote-video").srcObject = null;
+  setCallStatus(role === "caller" ? "Waiting for them to answer…" : "Connecting…");
+  openDialog("video-call-dialog");
+  try {
+    await attachCallChannel(call);
+    if (role === "callee") {
+      const { error } = await client.from("family_video_calls").update({ status: "accepted" }).eq("id", call.id);
+      if (error) throw error;
+    }
+    monitorCall(call);
+  } catch (error) {
+    showStatus(getError(error, "Could not connect the video call."), true);
+    await finishVideoCall(true);
+  }
+}
+
+async function startVideoCall() {
+  const conversation = state.currentConversation;
+  const calleeSlug = conversation?.memberSlugs?.find((memberSlug) => memberSlug !== slug);
+  if (!conversation || conversation.is_group || !calleeSlug) return;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  } catch (error) {
+    showStatus(`Camera and microphone access is required: ${getError(error, "permission denied")}`, true);
+    return;
+  }
+  const { data: oldCall, error: oldCallError } = await client
+    .from("family_video_calls")
+    .select("id,status,created_at")
+    .eq("conversation_id", conversation.id)
+    .maybeSingle();
+  if (oldCallError) {
+    stream.getTracks().forEach((track) => track.stop());
+    showStatus(getError(oldCallError, "Could not check the call status."), true);
+    return;
+  }
+  if (oldCall && oldCall.status !== "ended") {
+    if (Date.now() - new Date(oldCall.created_at).getTime() > 120000) {
+      await client.from("family_video_calls").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", oldCall.id);
+      await client.from("family_video_calls").delete().eq("id", oldCall.id);
+    } else {
+      stream.getTracks().forEach((track) => track.stop());
+      showStatus("A call is already ringing or active in this conversation.", true);
+      return;
+    }
+  } else if (oldCall) {
+    await client.from("family_video_calls").delete().eq("id", oldCall.id);
+  }
+  const callRow = {
+    id: crypto.randomUUID(),
+    conversation_id: conversation.id,
+    caller_profile_slug: slug,
+    callee_profile_slug: calleeSlug,
+    status: "ringing"
+  };
+  const { error } = await client.from("family_video_calls").insert(callRow);
+  if (error) {
+    stream.getTracks().forEach((track) => track.stop());
+    showStatus(getError(error, "Could not start the video call."), true);
+    return;
+  }
+  await prepareCall(callRow, "caller", stream);
+}
+
+async function finishVideoCall(updateDatabase = true) {
+  const call = state.call;
+  if (!call) return;
+  state.call = null;
+  window.clearInterval(call.monitor);
+  try {
+    if (updateDatabase) {
+      try {
+        await sendCallSignal("hangup");
+      } catch (error) {
+        setCallStatus(getError(error, "The call ended, but the hang-up signal failed."));
+      }
+      const { error } = await client.from("family_video_calls")
+        .update({ status: "ended", ended_at: new Date().toISOString() })
+        .eq("id", call.id);
+      if (error) showStatus(getError(error, "The call ended, but its status could not be saved."), true);
+    }
+    const { error: deleteError } = await client.from("family_video_calls").delete().eq("id", call.id);
+    if (deleteError && updateDatabase) showStatus(`Call ended, but its record could not be cleared: ${deleteError.message}`, true);
+  } finally {
+    closePeerConnection(call);
+    if (call.channel) await client.removeChannel(call.channel);
+    closeDialog("video-call-dialog");
+  }
+}
+
+async function pollIncomingCalls() {
+  if (state.call) return;
+  if (state.pendingCall) {
+    const { data: pending, error: pendingError } = await client.from("family_video_calls")
+      .select("status")
+      .eq("id", state.pendingCall.id)
+      .maybeSingle();
+    if (pendingError) {
+      showStatus(getError(pendingError, "Could not check the incoming call."), true);
+      return;
+    }
+    if (pending?.status === "ringing") return;
+    state.pendingCall = null;
+    closeDialog("story-alert");
+  }
+  if (document.getElementById("story-alert").open) return;
+  const { data, error } = await client.from("family_video_calls")
+    .select("id,conversation_id,caller_profile_slug,callee_profile_slug,created_at")
+    .eq("callee_profile_slug", slug)
+    .eq("status", "ringing")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) {
+    showStatus(getError(error, "Could not check for incoming calls."), true);
+    return;
+  }
+  const call = data?.[0];
+  if (!call || state.seenCalls.has(call.id)) return;
+  state.seenCalls.add(call.id);
+  state.pendingCall = call;
+  document.getElementById("incoming-call-label").textContent = `${getProfile(call.caller_profile_slug).full_name} is calling you.`;
+  openDialog("story-alert");
+}
+
+async function acceptIncomingCall() {
+  const call = state.pendingCall;
+  if (!call) return;
+  document.getElementById("accept-call-button").disabled = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    const { data: callRow, error } = await client.from("family_video_calls")
+      .select("id,conversation_id,caller_profile_slug,callee_profile_slug,status")
+      .eq("id", call.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!callRow || callRow.status !== "ringing") throw new Error("This call is no longer available.");
+    closeDialog("story-alert");
+    state.pendingCall = null;
+    const conversation = state.conversations.find((item) => item.id === call.conversation_id);
+    if (conversation) {
+      state.currentConversation = conversation;
+      setView("messages");
+    }
+    await prepareCall(callRow, "callee", stream);
+  } catch (error) {
+    stream?.getTracks().forEach((track) => track.stop());
+    showStatus(getError(error, "Could not answer the video call."), true);
+  } finally {
+    document.getElementById("accept-call-button").disabled = false;
+  }
+}
+
+async function declineIncomingCall() {
+  const call = state.pendingCall;
+  state.pendingCall = null;
+  closeDialog("story-alert");
+  if (!call) return;
+  const { error } = await client.from("family_video_calls")
+    .update({ status: "ended", ended_at: new Date().toISOString() })
+    .eq("id", call.id);
+  if (error) showStatus(getError(error, "Could not decline the call."), true);
+  const { error: deleteError } = await client.from("family_video_calls").delete().eq("id", call.id);
+  if (deleteError) showStatus(`Call declined, but the call record could not be cleared: ${deleteError.message}`, true);
+}
+
+document.getElementById("video-call-button").addEventListener("click", startVideoCall);
+document.getElementById("end-video-call").addEventListener("click", () => finishVideoCall(true));
+document.getElementById("accept-call-button").addEventListener("click", acceptIncomingCall);
+document.getElementById("decline-call-button").addEventListener("click", declineIncomingCall);
+
+function createLivePeer(live, remoteSlug) {
+  const peer = new RTCPeerConnection({
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+  });
+  live.peers.set(remoteSlug, peer);
+  peer.onicecandidate = (event) => {
+    if (event.candidate && live.channel) {
+      sendBroadcast(live.channel, {
+        from: slug,
+        to: remoteSlug,
+        kind: "ice",
+        candidate: event.candidate.toJSON()
+      }).catch((error) => showLiveStatus(getError(error, "Could not send live connection data."), true));
+    }
+  };
+  peer.onconnectionstatechange = () => {
+    if (peer.connectionState === "failed") showLiveStatus("A family member could not connect from their network.", true);
+  };
+  return peer;
+}
+
+async function hostLiveSignal(live, payload) {
+  if (payload.to && payload.to !== slug) return;
+  const remoteSlug = payload.from;
+  if (!remoteSlug || remoteSlug === slug) return;
+  if (payload.kind === "join") {
+    if (live.peers.has(remoteSlug)) return;
+    const peer = createLivePeer(live, remoteSlug);
+    live.stream.getTracks().forEach((track) => peer.addTrack(track, live.stream));
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    await sendBroadcast(live.channel, {
+      from: slug,
+      to: remoteSlug,
+      kind: "offer",
+      description: peer.localDescription
+    });
+    return;
+  }
+  const peer = live.peers.get(remoteSlug);
+  if (!peer) return;
+  if (payload.kind === "answer") {
+    await peer.setRemoteDescription(new RTCSessionDescription(payload.description));
+    for (const candidate of live.pendingIce.get(remoteSlug) || []) await peer.addIceCandidate(candidate);
+    live.pendingIce.delete(remoteSlug);
+  } else if (payload.kind === "ice" && payload.candidate) {
+    const candidate = new RTCIceCandidate(payload.candidate);
+    if (peer.remoteDescription) await peer.addIceCandidate(candidate);
+    else {
+      const queue = live.pendingIce.get(remoteSlug) || [];
+      queue.push(candidate);
+      live.pendingIce.set(remoteSlug, queue);
+    }
+  } else if (payload.kind === "leave") {
+    peer.close();
+    live.peers.delete(remoteSlug);
+    live.pendingIce.delete(remoteSlug);
+  }
+}
+
+async function viewerLiveSignal(live, payload) {
+  if (payload.from !== live.hostSlug || (payload.to && payload.to !== slug)) return;
+  if (payload.kind === "ended") {
+    showLiveStatus("The family member ended this live session.");
+    await leaveLive({ announce: false });
+    return;
+  }
+  if (payload.kind === "offer") {
+    const peer = createLivePeer(live, live.hostSlug);
+    peer.ontrack = (event) => {
+      document.getElementById("live-video").srcObject = event.streams[0];
+      document.getElementById("live-player-status").textContent = "Connected to the family live stream.";
+    };
+    await peer.setRemoteDescription(new RTCSessionDescription(payload.description));
+    for (const candidate of live.pendingIce.splice(0)) await peer.addIceCandidate(candidate);
+    const answer = await peer.createAnswer();
+    await peer.setLocalDescription(answer);
+    await sendBroadcast(live.channel, {
+      from: slug,
+      to: live.hostSlug,
+      kind: "answer",
+      description: peer.localDescription
+    });
+  } else if (payload.kind === "ice" && payload.candidate) {
+    const candidate = new RTCIceCandidate(payload.candidate);
+    if (live.peers.get(live.hostSlug)?.remoteDescription) await live.peers.get(live.hostSlug).addIceCandidate(candidate);
+    else live.pendingIce.push(candidate);
+  }
+}
+
+async function startLiveSession() {
+  const own = state.ownLive;
+  if (own) {
+    showLiveStatus(own.status === "live"
+      ? "You already have a live session. End or delete it before starting another."
+      : "Delete your finished live session record before starting another.", true);
+    return;
+  }
+  const title = window.prompt("What would you like to call this family live session?", `${state.profile.full_name} is live`);
+  if (title === null) return;
+  if (!title.trim() || title.trim().length > 100) {
+    showLiveStatus("Choose a title between 1 and 100 characters.", true);
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showLiveStatus("Live video requires a secure HTTPS connection and a supported browser.", true);
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    const row = { id: crypto.randomUUID(), profile_slug: slug, title: title.trim(), status: "live" };
+    const { error } = await client.from("family_live_sessions").insert(row);
+    if (error) throw error;
+    await runHostLive(row, stream);
+    await loadLiveSessions();
+    showLiveStatus("You are live with your family. The stream is not recorded.");
+  } catch (error) {
+    stream?.getTracks().forEach((track) => track.stop());
+    showLiveStatus(getError(error, "Could not start the live session."), true);
+  }
+}
+
+async function runHostLive(row, stream) {
+  const live = { id: row.id, title: row.title, role: "host", stream, peers: new Map(), pendingIce: new Map(), channel: null };
+  const channel = client.channel(`family-live:${row.id}`, { config: { private: true } });
+  channel.on("broadcast", { event: "signal" }, ({ payload }) => {
+    hostLiveSignal(live, payload).catch((error) => showLiveStatus(getError(error, "Could not connect a viewer."), true));
+  });
+  live.channel = channel;
+  state.live = live;
+  try {
+    await subscribeChannel(channel);
+    const video = document.getElementById("live-video");
+    video.srcObject = stream;
+    document.getElementById("live-player-title").textContent = row.title;
+    document.getElementById("live-badge").textContent = "You are live";
+    document.getElementById("live-player-status").textContent = "Waiting for family members to join…";
+    document.getElementById("leave-live-button").textContent = "End live";
+    openDialog("live-player");
+    state.ownLive = row;
+  } catch (error) {
+    state.live = null;
+    await client.removeChannel(channel);
+    await client.from("family_live_sessions")
+      .update({ status: "ended", ended_at: new Date().toISOString() })
+      .eq("id", row.id)
+      .eq("profile_slug", slug);
+    throw error;
+  }
+}
+
+async function watchLive(row) {
+  if (state.live) {
+    showLiveStatus("Leave your current live connection before watching another.", true);
+    return;
+  }
+  const live = {
+    id: row.id,
+    title: row.title,
+    hostSlug: row.profile_slug,
+    role: "viewer",
+    peers: new Map(),
+    pendingIce: [],
+    channel: null
+  };
+  const channel = client.channel(`family-live:${row.id}`, { config: { private: true } });
+  channel.on("broadcast", { event: "signal" }, ({ payload }) => {
+    viewerLiveSignal(live, payload).catch((error) => showLocalStatus(document.getElementById("live-player-status"), getError(error, "Could not join the live session."), true));
+  });
+  live.channel = channel;
+  state.live = live;
+  try {
+    await subscribeChannel(channel);
+    document.getElementById("live-player-title").textContent = row.title;
+    document.getElementById("live-badge").textContent = `${getProfile(row.profile_slug).full_name} is live`;
+    document.getElementById("live-player-status").textContent = "Joining the live stream…";
+    document.getElementById("leave-live-button").textContent = "Leave live";
+    document.getElementById("live-video").srcObject = null;
+    openDialog("live-player");
+    await sendBroadcast(channel, { from: slug, to: row.profile_slug, kind: "join" });
+  } catch (error) {
+    state.live = null;
+    await client.removeChannel(channel);
+    showLiveStatus(getError(error, "Could not join this live session."), true);
+  }
+}
+
+async function leaveLive({ endHost = false, announce = true } = {}) {
+  const live = state.live;
+  if (!live) return;
+  state.live = null;
+  try {
+    if (live.role === "host") {
+      if (endHost) {
+        await sendBroadcast(live.channel, { from: slug, kind: "ended" });
+        const { error } = await client.from("family_live_sessions")
+          .update({ status: "ended", ended_at: new Date().toISOString() })
+          .eq("id", live.id)
+          .eq("profile_slug", slug);
+        if (error) throw error;
+      }
+      live.peers.forEach((peer) => peer.close());
+      live.stream.getTracks().forEach((track) => track.stop());
+      if (endHost) state.ownLive = { ...state.ownLive, status: "ended", ended_at: new Date().toISOString() };
+    } else {
+      if (announce) await sendBroadcast(live.channel, { from: slug, to: live.hostSlug, kind: "leave" });
+      live.peers.forEach((peer) => peer.close());
+    }
+  } catch (error) {
+    showLiveStatus(getError(error, "The live connection ended but its status could not be updated."), true);
+  } finally {
+    document.getElementById("live-video").srcObject = null;
+    closeDialog("live-player");
+    if (live.channel) await client.removeChannel(live.channel);
+    await loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not refresh live sessions."), true));
+  }
+}
+
+async function deleteFinishedLive() {
+  const own = state.ownLive;
+  if (!own || own.status !== "ended") return;
+  if (!window.confirm("Delete the finished live-session record so you can start another live?")) return;
+  const { error } = await client.from("family_live_sessions").delete().eq("id", own.id).eq("profile_slug", slug);
+  if (error) {
+    showLiveStatus(getError(error, "Could not delete the finished session."), true);
+    return;
+  }
+  state.ownLive = null;
+  await loadLiveSessions();
+  showLiveStatus("Finished live session deleted. You can start a new one.");
+}
+
+async function loadLiveSessions() {
+  const [{ data: own, error: ownError }, { data: liveRows, error: liveError }] = await Promise.all([
+    client.from("family_live_sessions")
+      .select("id,profile_slug,title,status,created_at,ended_at")
+      .eq("profile_slug", slug)
+      .maybeSingle(),
+    client.from("family_live_sessions")
+      .select("id,profile_slug,title,status,created_at")
+      .eq("status", "live")
+      .neq("profile_slug", slug)
+      .order("created_at", { ascending: false })
+  ]);
+  if (ownError) throw ownError;
+  if (liveError) throw liveError;
+  state.ownLive = own || null;
+  renderOwnLive();
+  const list = document.getElementById("live-list");
+  list.replaceChildren();
+  const rows = liveRows || [];
+  document.getElementById("live-empty").classList.toggle("hidden", rows.length > 0);
+  rows.forEach((row) => {
+    const card = makeElement("article", "flex items-center gap-3 rounded-xl border border-rose-100 bg-rose-50/50 p-4");
+    card.append(makeAvatar(getProfile(row.profile_slug), "h-11 w-11"));
+    const copy = makeElement("div", "min-w-0 flex-1");
+    copy.append(
+      makeElement("p", "truncate font-bold", row.title),
+      makeElement("p", "text-xs text-slate-500", `${getProfile(row.profile_slug).full_name} · live now`)
+    );
+    const watch = makeElement("button", "min-h-10 rounded-full bg-rose-700 px-4 text-sm font-bold text-white hover:bg-rose-800", "Watch");
+    watch.type = "button";
+    watch.addEventListener("click", () => watchLive(row));
+    card.append(copy, watch);
+    list.append(card);
+  });
+}
+
+function renderOwnLive() {
+  const box = document.getElementById("own-live-session");
+  const start = document.getElementById("start-live-button");
+  box.replaceChildren();
+  box.classList.toggle("hidden", !state.ownLive);
+  start.disabled = Boolean(state.ownLive);
+  start.classList.toggle("opacity-50", Boolean(state.ownLive));
+  if (!state.ownLive) return;
+  const live = state.ownLive;
+  box.append(
+    makeElement("p", "font-bold", live.status === "live" ? "Your live session is active" : "Your previous live session has ended"),
+    makeElement("p", "mt-1 text-sm text-slate-500", `${live.title} · ${formatTime(live.created_at)}`)
+  );
+  if (live.status === "live" && state.live?.role === "host") {
+    const returnButton = makeElement("button", "mt-3 min-h-10 rounded-full bg-rose-700 px-4 text-sm font-bold text-white", "Return to live");
+    returnButton.type = "button";
+    returnButton.addEventListener("click", () => openDialog("live-player"));
+    box.append(returnButton);
+  } else if (live.status === "live") {
+    const endButton = makeElement("button", "mt-3 min-h-10 rounded-full bg-rose-700 px-4 text-sm font-bold text-white", "End disconnected live");
+    endButton.type = "button";
+    endButton.addEventListener("click", async () => {
+      const { error } = await client.from("family_live_sessions")
+        .update({ status: "ended", ended_at: new Date().toISOString() })
+        .eq("id", live.id)
+        .eq("profile_slug", slug);
+      if (error) showLiveStatus(getError(error, "Could not end the live session."), true);
+      else {
+        await loadLiveSessions();
+        showLiveStatus("Your disconnected live session was ended.");
+      }
+    });
+    box.append(endButton);
+  } else {
+    const deleteButton = makeElement("button", "mt-3 min-h-10 rounded-full border border-red-200 px-4 text-sm font-bold text-red-700", "Delete finished session");
+    deleteButton.type = "button";
+    deleteButton.addEventListener("click", deleteFinishedLive);
+    box.append(deleteButton);
+  }
+}
+
+document.getElementById("start-live-button").addEventListener("click", startLiveSession);
+document.getElementById("leave-live-button").addEventListener("click", () => {
+  leaveLive({ endHost: state.live?.role === "host" });
+});
+
+document.getElementById("profile-menu-toggle").addEventListener("click", (event) => {
+  event.stopPropagation();
+  const menu = document.getElementById("profile-menu");
+  const isOpen = !menu.classList.contains("hidden");
+  menu.classList.toggle("hidden", isOpen);
+  event.currentTarget.setAttribute("aria-expanded", String(!isOpen));
+});
+
+document.addEventListener("click", (event) => {
+  const menu = document.getElementById("profile-menu");
+  const toggle = document.getElementById("profile-menu-toggle");
+  if (!menu.contains(event.target) && !toggle.contains(event.target)) {
+    menu.classList.add("hidden");
+    toggle.setAttribute("aria-expanded", "false");
+  }
+});
+
+document.getElementById("logout-button").addEventListener("click", async () => {
+  document.getElementById("profile-menu").classList.add("hidden");
+  await finishVideoCall(true);
+  if (state.live) await leaveLive({ endHost: state.live.role === "host" });
+  await client.auth.signOut();
+  accountSession.clear();
+  window.location.replace("login.html");
+});
+
+document.getElementById("header-messages").addEventListener("click", () => setView("messages"));
+document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
+document.getElementById("family-search").addEventListener("input", renderPresence);
+document.querySelectorAll("[data-close-dialog]").forEach((button) => {
+  button.addEventListener("click", () => closeDialog(button.dataset.closeDialog));
+});
+
+document.getElementById("story-viewer").addEventListener("close", () => {
+  const media = document.querySelector("#story-viewer-media video");
+  if (media) media.pause();
+});
+
+document.getElementById("live-player").addEventListener("cancel", (event) => {
+  event.preventDefault();
+  leaveLive({ endHost: state.live?.role === "host" });
+});
+
+window.addEventListener("beforeunload", () => {
+  if (state.call) closePeerConnection(state.call);
+  if (state.live?.role === "host") state.live.stream.getTracks().forEach((track) => track.stop());
+});
+
+async function initializeFamilyHome() {
+  try {
+    const ready = await initializeSession();
+    if (!ready) return;
+    showStatus("Connecting to your family…");
+    await loadProfiles();
+    subscribePresence();
+    await Promise.all([loadFeed(), loadStories(), loadConversations(), loadLiveSessions()]);
+    hideStatus();
+    window.clearInterval(state.feedTimer);
+    state.feedTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadFeed().catch((error) => showStatus(getError(error, "Could not refresh the family feed."), true));
+        loadStories().catch((error) => showStatus(getError(error, "Could not refresh family stories."), true));
+        loadConversations().catch((error) => showStatus(getError(error, "Could not refresh conversations."), true));
+        loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not refresh live sessions."), true));
+      }
+    }, 20000);
+    window.clearInterval(state.incomingTimer);
+    state.incomingTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") pollIncomingCalls();
+    }, 3500);
+  } catch (error) {
+    showStatus(getError(error, "Could not load your family home. Check your connection and try again."), true);
+  }
+}
+
+initializeFamilyHome();

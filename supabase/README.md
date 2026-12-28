@@ -4,11 +4,14 @@
 2. Open the Supabase SQL Editor.
 3. Run `migration.sql`.
 4. Run `seed.sql`.
-5. In Supabase **Authentication → Users**, create the Super Admin Auth user with email `admin@fanyawan-davi-fam.local` and create Auth users for members.
+5. In Supabase **Authentication → Users**, create the Super Admin Auth user with email `admin@fanyawan-davi-fam.local` and create/link any existing member accounts.
 6. Link the Auth users to family profiles by matching the Super Admin email or each member's `<slug>.fanyawan-davi-fam@gmail.com` address to `auth.users.email`.
 7. Keep `role = 'super_admin'` only on the Super Admin profile.
 8. Run `account-management-migration.sql` to enable reversible account disabling and the audit history.
 9. Run `profile-photo-storage-migration.sql` to create the public photo bucket and owner-only upload/delete policies.
+10. Run `family-account-invites-migration.sql` to enable member-created accounts and approval gating.
+11. Run `family-social-migration.sql` to enable the private family feed, stories, messaging, presence, calls, live sessions, and media bucket.
+12. Deploy `functions/family-account-invites/index.ts` as the `family-account-invites` Edge Function with JWT verification enabled.
 
 Use the Supabase **Project URL** and **publishable/anon key** in the static website.
 Never commit or expose the `service_role` key or Facebook App Secret.
@@ -34,11 +37,13 @@ The audit history starts when `account-management-migration.sql` is applied. It 
 
 Family data uses `public.family_profiles` and `public.family_profile_relations` so it remains separate from other applications' `public.profiles` table in the shared Supabase project.
 
-The repository's public site uses a publishable key only. Do not add account-creation or Auth-user deletion endpoints to the static pages; provision Auth users in the Supabase Dashboard and link them to their profile records there or through the SQL Editor.
+The public site uses a publishable key only. Auth-user creation and password changes for new relatives run through the authenticated `family-account-invites` Edge Function; its service-role credential must remain in Supabase's server-side environment and must never be added to static pages. No email is sent: the account creator receives a randomly generated temporary password once, gives it privately to the relative, and approves access after the relative sets a new password. Account creation, approval requests, and approvals appear in the Super Admin audit trail. Only an existing profile linked to the creator as a relative can receive an account.
 
 Every active `family_profiles` member can use the shared public website at `auth/profile.html?slug=<profile-slug>`. The member dashboard's **View My Website** button opens that page; Home, About, Family, Education, Experience, Skills, Projects, and Accounts appear in one continuous scroll without section navigation. The language selector and light/dark toggle apply across the whole page and remember the visitor's choices. Optional **Account Login** is at the bottom. Newly added active member rows appear in `auth/members.html` automatically, without creating separate page files. The Pages workflow refreshes the sitemap from active profiles nightly, and the public directory also lists active profiles automatically. Google controls when and whether it indexes each profile, so search visibility is not immediate or guaranteed.
 
 Family members can upload or replace their own JPG, PNG, or WebP profile picture (maximum 5 MB) from **My Profile**. Photos are publicly viewable on profiles; storage uploads and deletion are restricted to the active member's own profile folder. Super Admin accounts do not use the member photo uploader.
+
+After applying `family-social-migration.sql`, member sign-ins open the family-only home at `auth/family-home.html`. Profile and family editing remain on the separate member dashboard. The feed allows one post per member until that post is deleted; each post can include one photo (up to 5 MB) or one video (up to 15 MB). Stories last 24 hours and each member can have one current story. Private feed media can only be signed for approved family accounts and is removed when its post or story is deleted. Messages are text-only and limited to 2,000 characters. One-to-one video calls and live sessions use peer-to-peer WebRTC and are not recorded or stored; some restrictive networks may require a TURN relay that this free setup does not include. A finished live session must be deleted before its owner can start another.
 
 Recommended auth model:
 - Email or password sign-in for each profile

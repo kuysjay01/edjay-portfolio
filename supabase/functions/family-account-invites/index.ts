@@ -1,0 +1,365 @@
+import { createClient, type SupabaseClient, type User } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS"
+};
+
+class RequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+type FamilyProfile = {
+  slug: string;
+  full_name: string;
+  role: string;
+  account_status: string;
+  auth_user_id: string | null;
+};
+
+function respond(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" }
+  });
+}
+
+function createTemporaryPassword() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-";
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+}
+
+async function getFamilyProfile(admin: SupabaseClient, userId: string): Promise<FamilyProfile> {
+  const { data, error } = await admin
+    .from("family_profiles")
+    .select("slug,full_name,role,account_status,auth_user_id")
+    .eq("auth_user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error("Could not verify the family profile.");
+  if (!data || data.account_status !== "active") {
+    throw new RequestError("An active family profile is required.", 403);
+  }
+  return data;
+}
+
+async function hasFamilyRelation(admin: SupabaseClient, firstSlug: string, secondSlug: string) {
+  for (const [profileSlug, relatedSlug] of [
+    [firstSlug, secondSlug],
+    [secondSlug, firstSlug]
+  ]) {
+    const { data, error } = await admin
+      .from("family_profile_relations")
+      .select("id")
+      .eq("profile_slug", profileSlug)
+      .eq("related_slug", relatedSlug)
+      .limit(1);
+    if (error) throw new Error("Could not verify the family relationship.");
+    if (data?.length) return true;
+  }
+  return false;
+}
+
+async function logActivity(
+  admin: SupabaseClient,
+  actorUserId: string,
+  actorSlug: string,
+  targetSlug: string,
+  action: string
+) {
+  const { error } = await admin.from("account_activity").insert({
+    actor_auth_user_id: actorUserId,
+    actor_profile_slug: actorSlug,
+    target_profile_slug: targetSlug,
+    action,
+    details: {}
+  });
+  if (error) throw new Error("The account activity could not be recorded.");
+}
+
+async function handleCreate(admin: SupabaseClient, user: User, creator: FamilyProfile, body: Record<string, unknown>) {
+  const targetSlug = typeof body.target_slug === "string" ? body.target_slug.trim() : "";
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(targetSlug)) {
+    throw new RequestError("Choose an existing family profile.", 400);
+  }
+
+  const { data: creatorInvite, error: creatorInviteError } = await admin
+    .from("family_account_invites")
+    .select("status,must_change_password")
+    .eq("recipient_auth_user_id", user.id)
+    .maybeSingle();
+  if (creatorInviteError) throw new Error("Could not verify account access.");
+  if (creatorInvite && (creatorInvite.status !== "approved" || creatorInvite.must_change_password)) {
+    throw new RequestError("Your family account must be approved before you can create another account.", 403);
+  }
+  if (creator.role !== "member") {
+    throw new RequestError("Only a family member can create a relative's account.", 403);
+  }
+  if (targetSlug === creator.slug) {
+    throw new RequestError("You cannot create another account for your own profile.", 400);
+  }
+  if (!(await hasFamilyRelation(admin, creator.slug, targetSlug))) {
+    throw new RequestError("Only a relative linked to your family profile can receive an account.", 403);
+  }
+
+  const { data: target, error: targetError } = await admin
+    .from("family_profiles")
+    .select("slug,full_name,role,account_status,auth_user_id")
+    .eq("slug", targetSlug)
+    .maybeSingle();
+  if (targetError) throw new Error("Could not load the selected family profile.");
+  if (!target || target.role !== "member" || target.account_status !== "active") {
+    throw new RequestError("The selected active family profile was not found.", 404);
+  }
+  if (target.auth_user_id) {
+    throw new RequestError("This family profile already has a login account.", 409);
+  }
+
+  const { data: existingInvite, error: inviteLookupError } = await admin
+    .from("family_account_invites")
+    .select("id")
+    .eq("profile_slug", target.slug)
+    .maybeSingle();
+  if (inviteLookupError) throw new Error("Could not check the selected profile's account status.");
+  if (existingInvite) {
+    throw new RequestError("An account setup is already in progress for this family profile.", 409);
+  }
+
+  const temporaryPassword = createTemporaryPassword();
+  const email = `${target.slug}.fanyawan-davi-fam@gmail.com`;
+  const { data: authData, error: authError } = await admin.auth.admin.createUser({
+    email,
+    password: temporaryPassword,
+    email_confirm: true
+  });
+  if (authError || !authData.user) {
+    if (authError?.message.toLowerCase().includes("already")) {
+      throw new RequestError("A login account already exists for this profile. Contact the Super Admin to link it.", 409);
+    }
+    throw new Error("Could not create the family login account.");
+  }
+
+  let profileLinked = false;
+  let inviteCreated = false;
+  try {
+    const { data: linkedProfile, error: linkError } = await admin
+      .from("family_profiles")
+      .update({ auth_user_id: authData.user.id })
+      .eq("slug", target.slug)
+      .is("auth_user_id", null)
+      .select("slug")
+      .maybeSingle();
+    if (linkError) throw new Error("Could not link the new login to its family profile.");
+    if (!linkedProfile) throw new RequestError("This family profile already has a login account.", 409);
+    profileLinked = true;
+
+    const { error: insertInviteError } = await admin.from("family_account_invites").insert({
+      profile_slug: target.slug,
+      creator_profile_slug: creator.slug,
+      recipient_auth_user_id: authData.user.id
+    });
+    if (insertInviteError) throw new Error("Could not save the family account approval request.");
+    inviteCreated = true;
+
+    await logActivity(admin, user.id, creator.slug, target.slug, "family_account_created");
+  } catch (error) {
+    const cleanupErrors: string[] = [];
+    if (inviteCreated) {
+      const { error: cleanupError } = await admin
+        .from("family_account_invites")
+        .delete()
+        .eq("recipient_auth_user_id", authData.user.id);
+      if (cleanupError) cleanupErrors.push("invite cleanup failed");
+    }
+    if (profileLinked) {
+      const { error: cleanupError } = await admin
+        .from("family_profiles")
+        .update({ auth_user_id: null })
+        .eq("slug", target.slug)
+        .eq("auth_user_id", authData.user.id);
+      if (cleanupError) cleanupErrors.push("profile unlink failed");
+    }
+    const { error: authCleanupError } = await admin.auth.admin.deleteUser(authData.user.id);
+    if (authCleanupError) cleanupErrors.push("login cleanup failed");
+    if (cleanupErrors.length) {
+      console.error("Family account creation rollback was incomplete:", cleanupErrors);
+      throw new Error("Account setup needs Super Admin attention. Do not retry until it has been checked.");
+    }
+    throw error;
+  }
+
+  return {
+    profile_slug: target.slug,
+    profile_name: target.full_name,
+    login_username: creator.full_name,
+    temporary_password: temporaryPassword
+  };
+}
+
+async function handleCompletePasswordSetup(admin: SupabaseClient, user: User, body: Record<string, unknown>) {
+  const newPassword = typeof body.new_password === "string" ? body.new_password : "";
+  if (newPassword.length < 12 || newPassword.length > 128) {
+    throw new RequestError("Choose a password between 12 and 128 characters.", 400);
+  }
+
+  const { data: invite, error: inviteError } = await admin
+    .from("family_account_invites")
+    .select("id,profile_slug,creator_profile_slug,status,must_change_password")
+    .eq("recipient_auth_user_id", user.id)
+    .maybeSingle();
+  if (inviteError) throw new Error("Could not load the family account setup.");
+  if (!invite || invite.status !== "awaiting_first_login" || !invite.must_change_password) {
+    throw new RequestError("This account does not need an initial password change.", 409);
+  }
+
+  const { error: passwordError } = await admin.auth.admin.updateUserById(user.id, { password: newPassword });
+  if (passwordError) throw new RequestError(passwordError.message, 400);
+
+  const { data: updatedInvite, error: updateError } = await admin
+    .from("family_account_invites")
+    .update({
+      status: "awaiting_creator_approval",
+      must_change_password: false,
+      first_login_at: new Date().toISOString()
+    })
+    .eq("id", invite.id)
+    .eq("status", "awaiting_first_login")
+    .select("id")
+    .maybeSingle();
+  if (updateError) throw new Error("Your password changed, but the creator approval request could not be saved.");
+  if (!updatedInvite) {
+    throw new RequestError("The account setup state changed. Sign in again to check its status.", 409);
+  }
+
+  try {
+    await logActivity(admin, user.id, invite.profile_slug, invite.profile_slug, "family_account_approval_requested");
+  } catch (error) {
+    const { error: rollbackError } = await admin
+      .from("family_account_invites")
+      .update({
+        status: "awaiting_first_login",
+        must_change_password: true,
+        first_login_at: null
+      })
+      .eq("id", invite.id)
+      .eq("status", "awaiting_creator_approval");
+    if (rollbackError) console.error("Could not restore the password-setup request state:", rollbackError);
+    throw error;
+  }
+
+  return { status: "awaiting_creator_approval" };
+}
+
+async function handleApprove(admin: SupabaseClient, user: User, creator: FamilyProfile, body: Record<string, unknown>) {
+  const inviteId = typeof body.invite_id === "string" ? body.invite_id : "";
+  if (!/^[0-9a-f-]{36}$/i.test(inviteId)) {
+    throw new RequestError("Choose a valid family account approval request.", 400);
+  }
+  if (creator.role !== "member") {
+    throw new RequestError("Only the family member who created this account can approve it.", 403);
+  }
+
+  const { data: invite, error: inviteError } = await admin
+    .from("family_account_invites")
+    .select("id,profile_slug,creator_profile_slug,status,must_change_password")
+    .eq("id", inviteId)
+    .eq("creator_profile_slug", creator.slug)
+    .maybeSingle();
+  if (inviteError) throw new Error("Could not load the family account approval request.");
+  if (!invite || invite.status !== "awaiting_creator_approval" || invite.must_change_password) {
+    throw new RequestError("This account is not waiting for your approval.", 409);
+  }
+  if (!(await hasFamilyRelation(admin, creator.slug, invite.profile_slug))) {
+    throw new RequestError("The family relationship was removed, so this account cannot be approved.", 403);
+  }
+
+  const { data: target, error: targetError } = await admin
+    .from("family_profiles")
+    .select("account_status")
+    .eq("slug", invite.profile_slug)
+    .maybeSingle();
+  if (targetError) throw new Error("Could not verify the family profile.");
+  if (!target || target.account_status !== "active") {
+    throw new RequestError("The family profile is not active and cannot be approved.", 409);
+  }
+
+  const { data: approvedInvite, error: approveError } = await admin
+    .from("family_account_invites")
+    .update({ status: "approved", approved_at: new Date().toISOString() })
+    .eq("id", invite.id)
+    .eq("status", "awaiting_creator_approval")
+    .select("id")
+    .maybeSingle();
+  if (approveError) throw new Error("Could not approve the family account.");
+  if (!approvedInvite) throw new RequestError("This account is no longer waiting for approval.", 409);
+
+  try {
+    await logActivity(admin, user.id, creator.slug, invite.profile_slug, "family_account_approved");
+  } catch (error) {
+    const { error: rollbackError } = await admin
+      .from("family_account_invites")
+      .update({ status: "awaiting_creator_approval", approved_at: null })
+      .eq("id", invite.id)
+      .eq("status", "approved");
+    if (rollbackError) console.error("Could not restore the account approval request:", rollbackError);
+    throw error;
+  }
+
+  return { status: "approved" };
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (request.method !== "POST") return respond(405, { error: "Use POST for family account requests." });
+
+  const authorization = request.headers.get("Authorization");
+  if (!authorization) return respond(401, { error: "Sign in to continue." });
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    console.error("A required Supabase Edge Function environment variable is missing.");
+    return respond(500, { error: "The family account service is not configured." });
+  }
+
+  const callerClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+
+  try {
+    const { data: authData, error: authError } = await callerClient.auth.getUser();
+    if (authError || !authData.user) throw new RequestError("Your sign-in session is invalid. Please sign in again.", 401);
+    const body = await request.json().catch(() => {
+      throw new RequestError("Send a valid account request.", 400);
+    }) as Record<string, unknown>;
+    const action = body.action;
+
+    if (action === "complete_password_setup") {
+      return respond(200, await handleCompletePasswordSetup(admin, authData.user, body));
+    }
+
+    const creator = await getFamilyProfile(admin, authData.user.id);
+    if (action === "create") {
+      return respond(201, await handleCreate(admin, authData.user, creator, body));
+    }
+    if (action === "approve") {
+      return respond(200, await handleApprove(admin, authData.user, creator, body));
+    }
+    throw new RequestError("Choose a supported family account action.", 400);
+  } catch (error) {
+    if (error instanceof RequestError) return respond(error.status, { error: error.message });
+    console.error("Family account request failed:", error);
+    return respond(500, { error: error instanceof Error ? error.message : "The family account request failed." });
+  }
+});

@@ -93,7 +93,7 @@
       <div>
         <p class="text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Audit trail</p>
         <h2 class="mt-1 font-serif text-2xl">Login &amp; update history</h2>
-        <p class="mt-2 text-sm leading-6 text-slate-400">Shows sign-ins and profile, family, and account-status changes recorded after audit logging is enabled.</p>
+        <p class="mt-2 text-sm leading-6 text-slate-400">Shows sign-ins, profile and family changes, and family account creation and approval activity recorded after audit logging is enabled.</p>
       </div>
       <div class="mt-5 grid gap-3 sm:grid-cols-2">
         <label class="sr-only" for="activity-account-filter">Filter history by family account</label>
@@ -110,6 +110,9 @@
           <option value="family_relation_added">Family members added</option>
           <option value="family_relation_removed">Family members removed</option>
           <option value="family_relation_updated">Family relations updated</option>
+          <option value="family_account_created">Family accounts created</option>
+          <option value="family_account_approval_requested">First-access approval requests</option>
+          <option value="family_account_approved">Family accounts approved</option>
         </select>
       </div>
       <div id="activity-list" class="mt-4 grid gap-3" aria-live="polite"></div>
@@ -346,7 +349,10 @@
           account_restored: "Account recovered",
           family_relation_added: "Family member added",
           family_relation_removed: "Family member removed",
-          family_relation_updated: "Family relation updated"
+          family_relation_updated: "Family relation updated",
+          family_account_created: "Family login account created",
+          family_account_approval_requested: "Relative requested first-access approval",
+          family_account_approved: "Family account access approved"
         };
         return labels[action] || action;
       }

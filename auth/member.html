@@ -79,6 +79,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <button id="theme-toggle" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-700" aria-label="Switch theme"><span id="theme-icon" aria-hidden="true">☾</span></button>
+        <a href="family-home.html" class="flex min-h-11 items-center rounded-lg bg-cyan-500 px-3 py-2 text-sm font-bold text-slate-950">Family Home</a>
         <a id="view-profile" href="#" class="hidden rounded-lg border border-slate-700 px-3 py-2 text-sm sm:block">View My Website</a>
       </div>
     </div>
@@ -172,6 +173,29 @@
         <input id="relation-slug" placeholder="Profile slug (optional)" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
         <button type="submit" class="rounded-lg bg-cyan-500 px-4 py-2 font-bold text-slate-950">Add</button>
       </form>
+      <section id="family-account-access" class="mt-5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-5">
+        <h3 class="font-display text-xl font-semibold">Create a family account</h3>
+        <p class="mt-2 text-sm leading-6 text-slate-300">Create a login only for an existing relative profile linked below. Share the temporary password privately. The relative must change it, then you approve their first access.</p>
+        <div id="account-invite-result" class="mt-4 hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-4" role="status" aria-live="polite">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h4 class="font-semibold text-amber-100">Temporary password — shown once</h4>
+              <p class="mt-1 text-sm text-amber-100/80">Give these details directly to the relative. This password will not be saved or shown again.</p>
+            </div>
+            <button id="account-invite-result-close" type="button" class="min-h-11 rounded-lg border border-amber-200/30 px-3 py-2 text-sm">Close</button>
+          </div>
+          <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
+            <dt class="font-semibold text-amber-100">Family username</dt><dd id="account-invite-username" class="break-words text-amber-50"></dd>
+            <dt class="font-semibold text-amber-100">Their name</dt><dd id="account-invite-name" class="break-words text-amber-50"></dd>
+            <dt class="font-semibold text-amber-100">Temporary password</dt><dd id="account-invite-password" class="break-all font-mono text-amber-50"></dd>
+          </dl>
+        </div>
+        <div class="mt-5 border-t border-slate-700 pt-4">
+          <h4 class="font-semibold">Waiting for your approval</h4>
+          <p class="mt-1 text-sm text-slate-400">A relative appears here after changing their temporary password.</p>
+          <div id="family-account-approval-list" class="mt-3 grid gap-3" aria-live="polite"></div>
+        </div>
+      </section>
       <section id="parents" class="scroll-mt-32 mt-5 rounded-xl border border-slate-700 p-5"><h3 class="font-display text-xl font-semibold">Parents</h3><div id="parents-list" class="mt-3 grid gap-3 md:grid-cols-2"></div></section>
       <section id="siblings" class="scroll-mt-32 mt-5 rounded-xl border border-slate-700 p-5"><h3 class="font-display text-xl font-semibold">Siblings</h3><div id="siblings-list" class="mt-3 grid gap-3 md:grid-cols-2"></div></section>
       <section id="spouse" class="scroll-mt-32 mt-5 rounded-xl border border-slate-700 p-5"><h3 class="font-display text-xl font-semibold">Spouse</h3><div id="spouse-list" class="mt-3 grid gap-3 md:grid-cols-2"></div></section>
@@ -451,19 +475,33 @@
         const list = lists[relation.relation_type];
         if (!list) return;
         const item = document.createElement("article");
-        item.className = "flex items-center justify-between rounded-lg border border-slate-700 p-4";
-        item.innerHTML = `<p class="font-bold"></p><button type="button" class="rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-200">Remove</button>`;
-        const name = item.querySelector("p");
+        item.className = "flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700 p-4";
+        item.innerHTML = `<div class="min-w-0 flex-1"></div><div class="flex flex-wrap gap-2"></div>`;
+        const name = item.querySelector("div");
         if (relation.related_slug) {
           const link = document.createElement("a");
           link.className = "font-bold text-cyan-300 hover:underline";
           link.href = `profile.html?slug=${encodeURIComponent(relation.related_slug)}`;
           link.textContent = relation.related_name;
-          name.replaceWith(link);
+          name.append(link);
+          const inviteButton = document.createElement("button");
+          inviteButton.type = "button";
+          inviteButton.className = "min-h-11 rounded-lg border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/10";
+          inviteButton.textContent = "Create login";
+          inviteButton.addEventListener("click", () => createFamilyAccount(relation, inviteButton));
+          item.querySelector("div.flex").append(inviteButton);
         } else {
-          name.textContent = relation.related_name;
+          const label = document.createElement("p");
+          label.className = "font-bold";
+          label.textContent = relation.related_name;
+          name.append(label);
         }
-        item.querySelector("button").addEventListener("click", async () => {
+        const actions = item.querySelector("div.flex");
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "min-h-11 rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-200";
+        removeButton.textContent = "Remove";
+        removeButton.addEventListener("click", async () => {
           if (!confirm("Remove this relation?")) return;
           try {
             const response = await authenticatedFetch(`${config.url}/rest/v1/family_profile_relations?id=eq.${relation.id}`, {
@@ -476,9 +514,96 @@
             showStatus(error.message || "Could not remove this family member.", true);
           }
         });
+        actions.append(removeButton);
         list.appendChild(item);
       });
     }
+
+    async function callFamilyAccountFunction(body) {
+      const response = await authenticatedFetch(`${config.url}/functions/v1/family-account-invites`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("The family account service returned an invalid response.");
+      }
+      if (!response.ok) throw new Error(result.error || "The family account request failed.");
+      return result;
+    }
+
+    async function createFamilyAccount(relation, button) {
+      if (!relation.related_slug) return;
+      button.disabled = true;
+      showStatus(`Creating a login for ${relation.related_name}...`);
+      try {
+        const result = await callFamilyAccountFunction({ action: "create", target_slug: relation.related_slug });
+        document.getElementById("account-invite-username").textContent = result.login_username;
+        document.getElementById("account-invite-name").textContent = result.profile_name;
+        document.getElementById("account-invite-password").textContent = result.temporary_password;
+        document.getElementById("account-invite-result").classList.remove("hidden");
+        document.getElementById("family-account-access").scrollIntoView({ behavior: "smooth", block: "center" });
+        showStatus(`A login was created for ${result.profile_name}. Share the temporary password privately.`);
+      } catch (error) {
+        showStatus(error.message || `Could not create a login for ${relation.related_name}.`, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function loadFamilyAccountApprovals() {
+      const approvalList = document.getElementById("family-account-approval-list");
+      const url = `${config.url}/rest/v1/family_account_invites?creator_profile_slug=eq.${encodeURIComponent(slug)}&status=eq.awaiting_creator_approval&select=id,profile_slug,first_login_at&order=first_login_at.asc`;
+      const response = await authenticatedFetch(url);
+      if (!response.ok) throw new Error(await getResponseError(response, "Could not load account approval requests."));
+      const invites = await response.json();
+      approvalList.replaceChildren();
+      if (!invites.length) {
+        const empty = document.createElement("p");
+        empty.className = "rounded-lg border border-slate-700 p-4 text-sm text-slate-400";
+        empty.textContent = "There are no account approval requests right now.";
+        approvalList.append(empty);
+        return;
+      }
+      invites.forEach((invite) => {
+        const item = document.createElement("article");
+        item.className = "flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700 p-4";
+        const description = document.createElement("p");
+        description.className = "min-w-0 flex-1 font-semibold";
+        description.textContent = invite.profile_slug.replaceAll("-", " ");
+        const approveButton = document.createElement("button");
+        approveButton.type = "button";
+        approveButton.className = "min-h-11 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950";
+        approveButton.textContent = "Approve access";
+        approveButton.addEventListener("click", () => approveFamilyAccount(invite, approveButton));
+        item.append(description, approveButton);
+        approvalList.append(item);
+      });
+    }
+
+    async function approveFamilyAccount(invite, button) {
+      if (!confirm(`Approve ${invite.profile_slug.replaceAll("-", " ")} to access their family account?`)) return;
+      button.disabled = true;
+      try {
+        await callFamilyAccountFunction({ action: "approve", invite_id: invite.id });
+        await loadFamilyAccountApprovals();
+        showStatus(`${invite.profile_slug.replaceAll("-", " ")} can now access their family account.`);
+      } catch (error) {
+        showStatus(error.message || "Could not approve this family account.", true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById("account-invite-result-close").addEventListener("click", () => {
+      document.getElementById("account-invite-password").textContent = "";
+      document.getElementById("account-invite-username").textContent = "";
+      document.getElementById("account-invite-name").textContent = "";
+      document.getElementById("account-invite-result").classList.add("hidden");
+    });
 
     async function initializeDashboard() {
       if (!config || !slug || !accessToken) {
@@ -503,10 +628,20 @@
         window.location.replace("login.html?reason=account-disabled");
         return;
       }
+      const inviteResponse = await authenticatedFetch(
+        `${config.url}/rest/v1/family_account_invites?profile_slug=eq.${encodeURIComponent(slug)}&select=status,must_change_password&limit=1`
+      );
+      if (!inviteResponse.ok) throw new Error(await getResponseError(inviteResponse, "Could not verify account access."));
+      const invites = await inviteResponse.json();
+      if (invites[0] && (invites[0].must_change_password || invites[0].status !== "approved")) {
+        window.location.replace("member-account-setup.html");
+        return;
+      }
       renderProfile(rows[0]);
       status.classList.add("hidden");
       try {
         await loadRelations();
+        await loadFamilyAccountApprovals();
       } catch (error) {
         showStatus(error.message || "Could not load family members.", true);
       }

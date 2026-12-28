@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Account Setup</title>
+  <script src="../assets/supabase-config.js"></script>
+  <style>
+    :root { color: #e2e8f0; background: #020617; font-family: Arial, Helvetica, sans-serif; }
+    * { box-sizing: border-box; }
+    body { display: grid; min-height: 100vh; min-height: 100dvh; margin: 0; place-items: center; padding: 20px; }
+    main { width: 100%; max-width: 480px; padding: 24px; border: 1px solid #334155; border-radius: 18px; background: #0f172a; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    p { line-height: 1.6; color: #cbd5e1; }
+    form { display: grid; gap: 16px; margin-top: 24px; }
+    label { display: grid; gap: 8px; font-weight: 600; }
+    input { width: 100%; min-height: 48px; padding: 12px; border: 1px solid #475569; border-radius: 8px; background: #020617; color: #f8fafc; font: inherit; }
+    button { min-height: 48px; padding: 12px 16px; border: 0; border-radius: 8px; background: #06b6d4; color: #082f49; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .65; }
+    .message { margin-top: 18px; padding: 12px; border-radius: 8px; background: #164e63; color: #ecfeff; }
+    .error { background: #7f1d1d; color: #fee2e2; }
+    .hidden { display: none !important; }
+    .secondary { margin-top: 20px; border: 1px solid #475569; background: transparent; color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="setup-title">Family account setup</h1>
+    <p id="setup-description">Set a private password for your account. Your family member who created it will approve your first access afterward.</p>
+    <form id="setup-form" class="hidden">
+      <label for="new-password">New password
+        <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      </label>
+      <label for="confirm-password">Confirm new password
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      </label>
+      <button id="save-password" type="submit">Save password and request approval</button>
+    </form>
+    <p id="setup-message" class="message hidden" role="status" aria-live="polite"></p>
+    <p id="setup-error" class="message error hidden" role="alert"></p>
+    <button id="logout" class="secondary" type="button">Log out</button>
+  </main>
+  <script src="../assets/family-session.js"></script>
+  <script>
+    const config = window.SUPABASE_CONFIG;
+    const accountSession = window.FamilyAccountSession;
+    const profileSlug = accountSession.getProfileSlug();
+    const form = document.getElementById("setup-form");
+    const saveButton = document.getElementById("save-password");
+    const setupMessage = document.getElementById("setup-message");
+    const setupError = document.getElementById("setup-error");
+
+    function showError(message) {
+      setupError.textContent = message;
+      setupError.classList.remove("hidden");
+    }
+
+    async function readAccountInvite() {
+      if (!config || !profileSlug || !accountSession.getAccessToken()) {
+        window.location.replace("login.html");
+        return;
+      }
+      const response = await fetch(
+        `${config.url}/rest/v1/family_account_invites?profile_slug=eq.${encodeURIComponent(profileSlug)}&select=status,must_change_password&limit=1`,
+        {
+          headers: {
+            apikey: config.publishableKey,
+            Authorization: `Bearer ${accountSession.getAccessToken()}`
+          }
+        }
+      );
+      if (response.status === 401) {
+        accountSession.clear();
+        window.location.replace("login.html?reason=session-expired");
+        return;
+      }
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Could not verify this account's setup status.");
+      }
+      const invites = await response.json();
+      const invite = invites[0];
+      if (!invite) {
+        window.location.replace("member.html?v=family-profiles-1");
+        return;
+      }
+      if (invite.status === "approved" && !invite.must_change_password) {
+        window.location.replace("member.html?v=family-profiles-1");
+        return;
+      }
+      if (invite.must_change_password) {
+        form.classList.remove("hidden");
+        return;
+      }
+      document.getElementById("setup-title").textContent = "Waiting for family approval";
+      document.getElementById("setup-description").textContent = "Your password is saved. The family member who created this account must approve your access before you can open the dashboard.";
+      setupMessage.textContent = "Approval is pending. You can log out and sign in again after your family member confirms access.";
+      setupMessage.classList.remove("hidden");
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const newPassword = document.getElementById("new-password").value;
+      const confirmation = document.getElementById("confirm-password").value;
+      if (newPassword.length < 12) {
+        showError("Choose a password with at least 12 characters.");
+        return;
+      }
+      if (newPassword !== confirmation) {
+        showError("The passwords do not match.");
+        return;
+      }
+      setupError.classList.add("hidden");
+      saveButton.disabled = true;
+      try {
+        const response = await fetch(`${config.url}/functions/v1/family-account-invites`, {
+          method: "POST",
+          headers: {
+            apikey: config.publishableKey,
+            Authorization: `Bearer ${accountSession.getAccessToken()}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ action: "complete_password_setup", new_password: newPassword })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not save your password.");
+        form.reset();
+        form.classList.add("hidden");
+        document.getElementById("setup-title").textContent = "Waiting for family approval";
+        document.getElementById("setup-description").textContent = "Your password is saved. The family member who created this account must approve your access before you can open the dashboard.";
+        setupMessage.textContent = "Your approval request was sent. You will have full access after your family member confirms it.";
+        setupMessage.classList.remove("hidden");
+      } catch (error) {
+        showError(error.message || "Could not save your password. Please try again.");
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    document.getElementById("logout").addEventListener("click", () => {
+      accountSession.clear();
+      window.location.replace("login.html");
+    });
+
+    readAccountInvite().catch((error) => showError(error.message || "Could not load account setup."));
+  </script>
+</body>
+</html>
