@@ -491,16 +491,6 @@ using (
   and status = 'ended'
 );
 
-drop policy if exists "Family social presence and call signaling" on realtime.messages;
-create policy "Family social presence and call signaling"
-on realtime.messages for select to authenticated
-using (public.family_social_can_access_realtime_topic(topic));
-
-drop policy if exists "Family social presence and call signaling send" on realtime.messages;
-create policy "Family social presence and call signaling send"
-on realtime.messages for insert to authenticated
-with check (public.family_social_can_access_realtime_topic(topic));
-
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'family-social-media',

@@ -327,7 +327,7 @@ async function initializeSession() {
 
 function subscribePresence() {
   const channel = client.channel("family-presence", {
-    config: { private: true, presence: { key: slug } }
+    config: { presence: { key: slug } }
   });
   channel.on("presence", { event: "sync" }, () => {
     const next = new Set(Object.keys(channel.presenceState()));
@@ -1176,7 +1176,7 @@ async function applyCallSignal(payload) {
 }
 
 function attachCallChannel(call) {
-  const channel = client.channel(`family-call:${call.id}`, { config: { private: true } });
+  const channel = client.channel(`family-call:${call.id}`);
   channel.on("broadcast", { event: "signal" }, ({ payload }) => {
     applyCallSignal(payload).catch((error) => setCallStatus(getError(error, "Could not connect the call.")));
   });
@@ -1529,7 +1529,7 @@ async function startLiveSession() {
 
 async function runHostLive(row, stream) {
   const live = { id: row.id, title: row.title, role: "host", stream, peers: new Map(), pendingIce: new Map(), channel: null };
-  const channel = client.channel(`family-live:${row.id}`, { config: { private: true } });
+  const channel = client.channel(`family-live:${row.id}`);
   channel.on("broadcast", { event: "signal" }, ({ payload }) => {
     hostLiveSignal(live, payload).catch((error) => showLiveStatus(getError(error, "Could not connect a viewer."), true));
   });
@@ -1570,7 +1570,7 @@ async function watchLive(row) {
     pendingIce: [],
     channel: null
   };
-  const channel = client.channel(`family-live:${row.id}`, { config: { private: true } });
+  const channel = client.channel(`family-live:${row.id}`);
   channel.on("broadcast", { event: "signal" }, ({ payload }) => {
     viewerLiveSignal(live, payload).catch((error) => showLocalStatus(document.getElementById("live-player-status"), getError(error, "Could not join the live session."), true));
   });
