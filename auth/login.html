@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Account Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../assets/supabase-config.js"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <main class="mx-auto max-w-md px-5 py-16">
+    <h1 class="font-serif text-3xl">Family Account Login</h1>
+    <form id="login-form" class="mt-6 grid gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6">
+      <label>Parent username<input id="username" name="username" autocomplete="username" required placeholder="Miguel Tiana" class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"></label>
+      <label>Child password<input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Edjay" class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"></label>
+      <p id="login-error" class="hidden rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200"></p>
+      <button type="submit" class="rounded-xl bg-cyan-500 px-4 py-3 font-bold text-slate-950">Login</button>
+    </form>
+  </main>
+  <script>
+    const supabase = window.supabase.createClient(
+      window.SUPABASE_CONFIG.url,
+      window.SUPABASE_CONFIG.publishableKey
+    );
+
+    const accountMap = {
+      "Atam David": { Klare: ["klare", "Klare1"] },
+      "Enang Tiana": { Criss: ["criss", "Criss1"] },
+      "Lamfana Tiana": { Royet: ["royet", "Royet1"] },
+      "Gusting Tiana": { Myra: ["myra", "Myra12"] },
+      "Gumising Tiana": { Delia: ["delia", "Delia12"] },
+      "Fening Tiana": { Anna: ["anna", "Anna12"] },
+      "Miguel Tiana": {
+        Randy: ["randy", "Randy1"],
+        Cherry: ["cherry", "Cherry"],
+        Angelie: ["angelie", "Angelie"],
+        Edjay: ["edjay", "Edjay1"],
+        Johnfry: ["johnfry", "Johnfry"]
+      },
+      "Lita Tiana": { Rufina: ["rufina", "Rufina"] }
+    };
+
+    const form = document.getElementById("login-form");
+    const error = document.getElementById("login-error");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const parent = accountMap[username];
+      if (!parent) {
+        error.textContent = "Invalid parent username.";
+        error.classList.remove("hidden");
+        return;
+      }
+      const child = Object.entries(parent).find(([, [, configuredPassword]]) => configuredPassword === password);
+      if (!child) {
+        error.textContent = "Invalid child password.";
+        error.classList.remove("hidden");
+        return;
+      }
+      const [childName, [profileSlug]] = child;
+      const email = `${profileSlug}.fanyawan-davi-fam@gmail.com`;
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+      if (authError) {
+        error.textContent = authError.message;
+        error.classList.remove("hidden");
+        return;
+      }
+      sessionStorage.setItem("family-profile-slug", profileSlug);
+      sessionStorage.setItem("family-child-name", childName);
+      window.location.href = "member.html";
+    });
+  </script>
+</body>
+</html>
