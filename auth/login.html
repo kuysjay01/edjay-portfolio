@@ -172,7 +172,7 @@
     if (accountSession.hasSession()) {
       const dashboard = superAdminSlugs.has(accountSession.getProfileSlug())
         ? "super-admin.html"
-        : "member.html?v=family-profiles-1";
+        : "family-home.html";
       window.location.replace(dashboard);
     }
 
@@ -191,7 +191,7 @@
       const optionsStatus = document.getElementById("account-options-status");
       try {
         const profileParams = new URLSearchParams({
-          select: "slug,full_name,role,account_status",
+          select: "slug,full_name,auth_user_id,role,account_status",
           role: "eq.member",
           account_status: "eq.active"
         });
@@ -214,7 +214,7 @@
         const relations = await relationsResponse.json();
         const profilesBySlug = new Map(profiles.map((profile) => [profile.slug, profile]));
         const addChildOption = (parent, child) => {
-          if (!parent || !child) return;
+          if (!parent || !child || !child.auth_user_id) return;
           [parent.slug, parent.full_name].forEach((key) => {
             const normalizedKey = key.trim().toLowerCase();
             if (!normalizedKey) return;
@@ -226,7 +226,9 @@
         };
         relations.forEach((relation) => {
           const profile = profilesBySlug.get(relation.profile_slug);
-          const related = profilesBySlug.get(relation.related_slug);
+          const related = relation.related_slug
+            ? profilesBySlug.get(relation.related_slug)
+            : profiles.find((candidate) => candidate.full_name.trim().toLowerCase() === relation.related_name.trim().toLowerCase());
           addChildOption(profile, related);
           addChildOption(related, profile);
         });

@@ -1236,7 +1236,7 @@ document.getElementById("message-file-input").addEventListener("change", (event)
   if (!file) return;
   sendMessageAttachment(file, "file").finally(() => { event.currentTarget.value = ""; });
 });
-document.getElementById("message-camera").addEventListener("click", () => document.getElementById("message-camera-input").click());
+document.getElementById("message-camera").addEventListener("click", () => document.getElementById("message-gallery-input").click());
 
 document.getElementById("message-mic").addEventListener("click", async (event) => {
   if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
@@ -1303,10 +1303,22 @@ document.getElementById("message-like").addEventListener("click", async () => {
 });
 
 document.getElementById("message-emoji").addEventListener("click", () => {
-  const field = document.getElementById("message-body");
-  field.value = `${field.value}☺`;
-  field.focus();
-  syncMessengerComposer();
+  openDialog("emoji-dialog");
+});
+
+const emojiChoices = ["😀","😂","🥰","😎","😭","👍","👏","❤️","🔥","🙏","😮","🎉","😍","😊","🤗","😄","😅","😢","😡","🤔","👋","🌹","⭐","✅"];
+const emojiGrid = document.getElementById("emoji-grid");
+emojiChoices.forEach((emoji) => {
+  const button = makeElement("button", "flex h-10 items-center justify-center rounded-lg hover:bg-slate-100", emoji);
+  button.type = "button";
+  button.addEventListener("click", () => {
+    const field = document.getElementById("message-body");
+    field.value = `${field.value}${emoji}`;
+    field.focus();
+    syncMessengerComposer();
+    closeDialog("emoji-dialog");
+  });
+  emojiGrid.append(button);
 });
 
 document.getElementById("thread-back").addEventListener("click", () => {

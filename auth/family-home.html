@@ -279,6 +279,11 @@
     </div>
   </dialog>
 
+  <dialog id="emoji-dialog" class="w-[min(92vw,22rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+    <div class="flex items-center justify-between"><h2 class="font-extrabold">Choose emoji</h2><button type="button" data-close-dialog="emoji-dialog" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xl">×</button></div>
+    <div id="emoji-grid" class="mt-4 grid grid-cols-6 gap-1 text-2xl"></div>
+  </dialog>
+
   <input id="message-gallery-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="hidden">
   <input id="message-camera-input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden">
   <input id="message-file-input" type="file" accept=".pdf,.doc,.docx,.txt,.zip,.xls,.xlsx,.ppt,.pptx" class="hidden">
