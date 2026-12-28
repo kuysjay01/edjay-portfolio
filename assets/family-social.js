@@ -322,12 +322,17 @@ function renderPresence() {
   filtered.forEach((profile) => {
     const online = state.onlineSlugs.has(profile.slug);
     const row = makeElement("div", "flex min-w-0 items-center gap-2 rounded-xl p-2 hover:bg-slate-50");
-    row.append(makeAvatar(profile, "h-9 w-9"));
+    const profileAvatar = makeElement("button", "shrink-0 rounded-full");
+    profileAvatar.type = "button";
+    profileAvatar.append(makeAvatar(profile, "h-9 w-9"));
+    profileAvatar.setAttribute("aria-label", `Open ${profile.full_name}'s family homepage`);
+    profileAvatar.addEventListener("click", () => { window.location.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`; });
+    row.append(profileAvatar);
     const info = makeElement("div", "min-w-0 flex-1");
-    info.append(
-      makeElement("p", "truncate text-sm font-semibold", profile.full_name),
-      makeElement("p", `text-xs ${online ? "text-emerald-700" : "text-slate-500"}`, online ? "● Online now" : "Offline")
-    );
+    const nameLink = makeElement("button", "block max-w-full truncate text-left text-sm font-semibold", profile.full_name);
+    nameLink.type = "button";
+    nameLink.addEventListener("click", () => { window.location.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`; });
+    info.append(nameLink, makeElement("p", `text-xs ${online ? "text-emerald-700" : "text-slate-500"}`, online ? "● Online now" : "Offline"));
     const message = makeElement("button", "min-h-9 rounded-full px-3 text-xs font-bold text-cyan-900 hover:bg-cyan-50", "Message");
     message.type = "button";
     message.addEventListener("click", () => openDirectConversation(profile.slug).catch((error) => showStatus(getError(error, "Could not start a conversation."), true)));
@@ -341,7 +346,7 @@ function renderPresence() {
     mobileAvatar.classList.add("relative");
     mobileAvatar.append(presenceDot);
     mobileButton.append(mobileAvatar, makeElement("span", "w-full truncate text-[11px] font-semibold", profile.full_name));
-    mobileButton.addEventListener("click", () => openDirectConversation(profile.slug).catch((error) => showStatus(getError(error, "Could not start a conversation."), true)));
+    mobileButton.addEventListener("click", () => { window.location.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`; });
     mobileMemberList.append(mobileButton);
   });
 }
@@ -2428,7 +2433,47 @@ document.getElementById("logout-button").addEventListener("click", async () => {
 
 document.getElementById("header-messages").addEventListener("click", () => setView("messages"));
 document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
-document.getElementById("family-search").addEventListener("input", renderPresence);
+function renderFamilySearchSuggestions() {
+  const input = document.getElementById("family-search");
+  const suggestions = document.getElementById("family-search-suggestions");
+  const search = input.value.trim().toLowerCase();
+  suggestions.replaceChildren();
+  if (!search) {
+    suggestions.classList.add("hidden");
+    return;
+  }
+  const matches = state.profiles
+    .filter((profile) => profile.slug !== slug)
+    .filter((profile) => `${profile.full_name} ${profile.nickname || ""}`.toLowerCase().includes(search))
+    .slice(0, 8);
+  if (!matches.length) {
+    suggestions.classList.add("hidden");
+    return;
+  }
+  matches.forEach((profile) => {
+    const button = makeElement("button", "flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-slate-100");
+    button.type = "button";
+    button.append(makeAvatar(profile, "h-10 w-10"));
+    const copy = makeElement("span", "min-w-0");
+    copy.append(makeElement("span", "block truncate font-semibold", profile.full_name), makeElement("span", "block text-xs text-slate-500", state.onlineSlugs.has(profile.slug) ? "Active now" : "Offline"));
+    button.append(copy);
+    button.addEventListener("click", () => {
+      suggestions.classList.add("hidden");
+      input.value = "";
+      window.location.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`;
+    });
+    suggestions.append(button);
+  });
+  suggestions.classList.remove("hidden");
+}
+
+document.getElementById("family-search").addEventListener("input", () => {
+  renderPresence();
+  renderFamilySearchSuggestions();
+});
+document.getElementById("family-search").addEventListener("blur", () => {
+  window.setTimeout(() => document.getElementById("family-search-suggestions").classList.add("hidden"), 150);
+});
 document.getElementById("conversation-search")?.addEventListener("input", renderConversations);
 document.querySelectorAll("[data-conversation-tab]").forEach((tab) => {
   tab.addEventListener("click", () => {
