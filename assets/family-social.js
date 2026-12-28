@@ -705,6 +705,7 @@ function renderFeed(posts, reactionsByPost, commentsByPost) {
     const ownReaction = reactions.find((reaction) => reaction.profile_slug === slug);
     const comments = commentsByPost.get(post.id) || [];
     const article = makeElement("article", "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm");
+    article.dataset.postId = post.id;
     const header = makeElement("div", "flex items-start gap-3");
     header.append(makeAvatar(profile));
     const identity = makeElement("div", "min-w-0 flex-1");
@@ -736,6 +737,7 @@ function renderFeed(posts, reactionsByPost, commentsByPost) {
     footer.append(makeElement("span", "text-xs text-slate-500", reactionCount));
     const reactionLabels = { like:"👍 Like", love:"❤️ Love", care:"🤗 Care", haha:"😂 Haha", wow:"😮 Wow", sad:"😢 Sad", angry:"😡 Angry" };
     const react = makeElement("button", `reaction-trigger touch-none select-none min-h-10 rounded-full px-4 text-sm font-bold ${ownReaction ? "text-blue-700" : "text-slate-600"} hover:bg-slate-100`, ownReaction ? reactionLabels[ownReaction.reaction_type] || "👍 Like" : "👍 Like");
+    react.dataset.postId = post.id;
     react.type = "button";
     let suppressNextClick = false;
     let reactionPressTimer = 0;
@@ -837,6 +839,12 @@ document.querySelectorAll("[data-reaction]").forEach((choice) => {
 });
 
 async function setPostReaction(postId, reactionType) {
+  const reactionLabels = { like:"👍 Like", love:"❤️ Love", care:"🤗 Care", haha:"😂 Haha", wow:"😮 Wow", sad:"😢 Sad", angry:"😡 Angry" };
+  const liveReactionButton = document.querySelector(`.reaction-trigger[data-post-id="${CSS.escape(postId)}"]`);
+  if (liveReactionButton) {
+    liveReactionButton.textContent = reactionLabels[reactionType] || "👍 Like";
+    liveReactionButton.classList.add("text-blue-700");
+  }
   const { data: existing, error: lookupError } = await client
     .from("family_post_reactions")
     .select("post_id,reaction_type")
