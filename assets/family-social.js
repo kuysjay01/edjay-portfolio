@@ -45,6 +45,44 @@ const state = {
   recordedChunks: []
 };
 
+const unreadStorageKey = `family-message-unread:${slug || "member"}`;
+const unreadReadStorageKey = `family-message-read:${slug || "member"}`;
+
+function getUnreadState() {
+  try {
+    return JSON.parse(localStorage.getItem(unreadStorageKey) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveUnreadState(unread) {
+  localStorage.setItem(unreadStorageKey, JSON.stringify(unread));
+}
+
+function getReadState() {
+  try {
+    return JSON.parse(localStorage.getItem(unreadReadStorageKey) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveReadState(read) {
+  localStorage.setItem(unreadReadStorageKey, JSON.stringify(read));
+}
+
+function updateUnreadBadge() {
+  const unread = getUnreadState();
+  const total = Object.values(unread).reduce((sum, count) => sum + (Number(count) || 0), 0);
+  const badge = document.getElementById("mobile-unread-badge");
+  if (!badge) return;
+  badge.textContent = total > 99 ? "99+" : String(total);
+  badge.classList.toggle("hidden", total <= 0);
+}
+
+updateUnreadBadge();
+
 document.body.dataset.familyView = "home";
 
 function showStatus(message, isError = false) {
@@ -1013,6 +1051,18 @@ async function loadConversations() {
     });
   }
   state.conversations = conversations;
+  const read = getReadState();
+  const unreadState = getUnreadState();
+  conversations.forEach((conversation) => {
+    if (conversation.lastMessage?.sender_profile_slug && conversation.lastMessage.sender_profile_slug !== slug) {
+      const lastRead = read[conversation.id] ? new Date(read[conversation.id]).getTime() : 0;
+      if (new Date(conversation.lastMessage.created_at).getTime() > lastRead) {
+        unreadState[conversation.id] = Math.max(1, unreadState[conversation.id] || 1);
+      }
+    }
+  });
+  saveUnreadState(unreadState);
+  updateUnreadBadge();
   renderConversations();
 }
 
@@ -1033,8 +1083,10 @@ function renderConversations() {
   }).forEach((conversation) => {
     const name = conversationName(conversation);
     const last = conversation.lastMessage;
-    const button = makeElement("button", "flex min-h-[76px] w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-slate-100");
+    const unread = getUnreadState()[conversation.id] || 0;
+    const button = makeElement("button", `flex min-h-[76px] w-full items-center gap-3 rounded-2xl px-2 py-2 text-left ${unread ? "bg-blue-50" : "hover:bg-slate-100"}`);
     button.type = "button";
+    button.dataset.unreadCount = String(unread);
     const otherSlug = (conversation.memberSlugs || []).find((memberSlug) => memberSlug !== slug);
     const profile = conversation.is_group
       ? { full_name: initials(name), photo_url: "" }
@@ -1052,8 +1104,18 @@ function renderConversations() {
       makeElement("span", "block truncate text-sm text-slate-500", preview)
     );
     button.append(copy);
+    if (unread) {
+      button.append(makeElement("span", "flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[11px] font-bold text-white", unread > 99 ? "99+" : String(unread)));
+    }
     if (last) button.append(makeElement("span", "w-14 shrink-0 self-start pt-2 text-right text-xs text-slate-400", formatRelativeTime(last.created_at)));
-    button.addEventListener("click", () => openConversation(conversation).catch((error) => showStatus(getError(error, "Could not open this conversation."), true)));
+    button.addEventListener("click", () => {
+      const unreadState = getUnreadState();
+      unreadState[conversation.id] = 0;
+      saveUnreadState(unreadState);
+      updateUnreadBadge();
+      openConversation(conversation).catch((error) => showStatus(getError(error, "Could not open this conversation."), true));
+      renderConversations();
+    });
     list.append(button);
 
     if (conversation.is_group) {
@@ -1111,6 +1173,10 @@ async function openDirectConversation(otherSlug) {
 
 async function openConversation(conversation) {
   state.currentConversation = conversation;
+  const unreadState = getUnreadState();
+  unreadState[conversation.id] = 0;
+  saveUnreadState(unreadState);
+  updateUnreadBadge();
   document.getElementById("messages-view").classList.add("thread-open");
   document.getElementById("thread-empty").classList.add("hidden");
   document.getElementById("thread-panel").classList.remove("hidden");
@@ -1170,6 +1236,13 @@ async function loadMessages() {
     .order("created_at", { ascending: true })
     .limit(100);
   if (error) throw error;
+  const read = getReadState();
+  read[conversation.id] = new Date().toISOString();
+  saveReadState(read);
+  const unreadState = getUnreadState();
+  unreadState[conversation.id] = 0;
+  saveUnreadState(unreadState);
+  updateUnreadBadge();
   const list = document.getElementById("message-list");
   const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   list.replaceChildren();
