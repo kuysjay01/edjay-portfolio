@@ -303,6 +303,29 @@ function renderPresence() {
   });
 }
 
+function renderMessengerActiveStrip() {
+  const strip = document.getElementById("messenger-active-strip");
+  if (!strip) return;
+  strip.querySelectorAll("[data-messenger-profile]").forEach((element) => element.remove());
+  state.profiles.filter((profile) => profile.slug !== slug).slice(0, 8).forEach((profile) => {
+    const story = state.storyBySlug.get(profile.slug);
+    const item = makeElement("button", "flex w-16 shrink-0 flex-col items-center gap-1", "");
+    item.type = "button";
+    item.dataset.messengerProfile = "true";
+    const avatarWrap = makeElement("span", "relative");
+    const avatar = makeAvatar(profile, "h-16 w-16");
+    avatar.classList.add(story ? "ring-2" : "ring-1", "ring-blue-500", "ring-offset-2");
+    avatarWrap.append(avatar);
+    if (state.onlineSlugs.has(profile.slug)) {
+      avatarWrap.append(makeElement("span", "presence-dot absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500"));
+    }
+    item.append(avatarWrap);
+    item.append(makeElement("span", "w-full truncate text-xs font-semibold", story?.body ? story.body : profile.full_name.split(/\s+/)[0]));
+    item.addEventListener("click", () => openDirectConversation(profile.slug).catch((error) => showStatus(getError(error, "Could not open conversation."), true)));
+    strip.append(item);
+  });
+}
+
 async function loadProfiles() {
   const { data, error } = await client
     .from("family_profiles")
@@ -315,6 +338,7 @@ async function loadProfiles() {
   state.profiles = data || [];
   state.profileBySlug = new Map(state.profiles.map((profile) => [profile.slug, profile]));
   if (!state.profileBySlug.has(slug)) state.profileBySlug.set(slug, state.profile);
+  renderMessengerActiveStrip();
   renderPresence();
 }
 
@@ -650,6 +674,7 @@ async function loadStories() {
   if (error) throw error;
   state.storyBySlug = new Map((data || []).map((story) => [story.profile_slug, story]));
   renderStories(data || []);
+  renderMessengerActiveStrip();
 }
 
 function renderStories(stories) {
@@ -887,27 +912,36 @@ function renderConversations() {
   groupList.replaceChildren();
   const groupConversations = state.conversations.filter((conversation) => conversation.is_group);
   document.getElementById("groups-empty").classList.toggle("hidden", groupConversations.length > 0);
-
-  state.conversations.forEach((conversation) => {
+  const search = (document.getElementById("conversation-search")?.value || "").trim().toLowerCase();
+  const activeTab = document.querySelector(".conversation-tab.font-bold")?.dataset.conversationTab || "all";
+  state.conversations.filter((conversation) => {
+    if (activeTab === "groups" && !conversation.is_group) return false;
+    if (activeTab === "unread" && conversation.lastMessage?.sender_profile_slug === slug) return false;
+    if (search && !conversationName(conversation).toLowerCase().includes(search)) return false;
+    return true;
+  }).forEach((conversation) => {
     const name = conversationName(conversation);
     const last = conversation.lastMessage;
-    const button = makeElement("button", "flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-100");
+    const button = makeElement("button", "flex min-h-[76px] w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-slate-100");
     button.type = "button";
     const otherSlug = (conversation.memberSlugs || []).find((memberSlug) => memberSlug !== slug);
     const profile = conversation.is_group
       ? { full_name: initials(name), photo_url: "" }
       : getProfile(otherSlug);
-    button.append(makeAvatar(profile, "h-10 w-10"));
+    const avatarWrap = makeElement("span", "relative");
+    avatarWrap.append(makeAvatar(profile, "h-14 w-14"));
+    if (state.onlineSlugs.has(otherSlug)) avatarWrap.append(makeElement("span", "presence-dot absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500"));
+    button.append(avatarWrap);
     const copy = makeElement("span", "min-w-0 flex-1");
+    const preview = last
+      ? `${last.sender_profile_slug === slug ? "You: " : ""}${last.body}`
+      : "Start a conversation";
     copy.append(
-      makeElement("span", "block truncate text-sm font-bold", name),
-      makeElement("span", "block truncate text-xs text-slate-500", last ? `${getProfile(last.sender_profile_slug).full_name}: ${last.body}` : "No messages yet")
+      makeElement("span", "block truncate text-[17px] font-bold", name),
+      makeElement("span", "block truncate text-sm text-slate-500", preview)
     );
-    const presence = !conversation.is_group && state.onlineSlugs.has(otherSlug)
-      ? makeElement("span", "h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500")
-      : null;
     button.append(copy);
-    if (presence) button.append(presence);
+    if (last) button.append(makeElement("span", "w-14 shrink-0 self-start pt-2 text-right text-xs text-slate-400", formatRelativeTime(last.created_at)));
     button.addEventListener("click", () => openConversation(conversation).catch((error) => showStatus(getError(error, "Could not open this conversation."), true)));
     list.append(button);
 
@@ -2192,6 +2226,48 @@ document.getElementById("logout-button").addEventListener("click", async () => {
 document.getElementById("header-messages").addEventListener("click", () => setView("messages"));
 document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
 document.getElementById("family-search").addEventListener("input", renderPresence);
+document.getElementById("conversation-search")?.addEventListener("input", renderConversations);
+document.querySelectorAll("[data-conversation-tab]").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll("[data-conversation-tab]").forEach((item) => {
+      item.classList.remove("font-bold", "text-blue-600");
+      item.classList.add("font-semibold", "text-slate-500");
+    });
+    tab.classList.add("font-bold", "text-blue-600");
+    tab.classList.remove("font-semibold", "text-slate-500");
+    renderConversations();
+  });
+});
+document.getElementById("create-note-button")?.addEventListener("click", () => openDialog("note-dialog"));
+document.getElementById("note-share")?.addEventListener("click", async () => {
+  const body = document.getElementById("note-body").value.trim();
+  const status = document.getElementById("note-status");
+  if (!body) {
+    status.textContent = "Write a short note first.";
+    status.classList.remove("hidden");
+    return;
+  }
+  const createdAt = new Date();
+  try {
+    const { error } = await client.from("family_stories").upsert({
+      profile_slug: slug,
+      body,
+      media_path: null,
+      media_type: null,
+      created_at: createdAt.toISOString(),
+      expires_at: new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString()
+    }, { onConflict: "profile_slug" });
+    if (error) throw error;
+    document.getElementById("note-body").value = "";
+    status.classList.add("hidden");
+    closeDialog("note-dialog");
+    await loadStories();
+    showStatus("Your family note was shared.");
+  } catch (error) {
+    status.textContent = getError(error, "Could not share the note.");
+    status.classList.remove("hidden");
+  }
+});
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => closeDialog(button.dataset.closeDialog));
 });
