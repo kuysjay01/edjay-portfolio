@@ -45,7 +45,44 @@
       #messages-view { max-width:520px; }
     }
     @media (max-width: 767px) {
-      body { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+      body { overflow:hidden; height:100dvh; padding-bottom:0; }
+      header { display:none; }
+      body[data-family-view="home"] header { display:block; }
+      body[data-family-view="home"] { overflow:auto; height:auto; min-height:100dvh; padding-bottom:calc(5rem + env(safe-area-inset-bottom, 0px)); }
+      body[data-family-view="messages"] #family-main,
+      body[data-family-view="groups"] #family-main,
+      body[data-family-view="live"] #family-main {
+        height:calc(100dvh - 4rem);
+        padding:0;
+        overflow:hidden;
+      }
+      body[data-family-view="messages"] #messages-view,
+      body[data-family-view="groups"] #groups-view,
+      body[data-family-view="live"] #live-view {
+        height:100%;
+      }
+      body[data-family-view="messages"] #conversation-sidebar {
+        height:100%;
+        overflow:hidden;
+      }
+      body[data-family-view="messages"] #conversation-sidebar #conversation-list {
+        max-height:none;
+        height:calc(100dvh - 20.5rem);
+        overflow-y:auto;
+      }
+      body[data-family-view="messages"] #selected-conversation {
+        height:calc(100dvh - 4rem);
+        min-height:0;
+      }
+      body[data-family-view="messages"] #message-list {
+        min-height:0;
+        overflow-y:auto;
+        overscroll-behavior:contain;
+      }
+      body[data-family-view="messages"] #messages-view.thread-open #selected-conversation {
+        height:calc(100dvh - 4rem);
+        min-height:0;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }

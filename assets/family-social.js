@@ -176,6 +176,7 @@ function closeDialog(id) {
 }
 
 function setView(view) {
+  document.body.dataset.familyView = view;
   document.querySelectorAll("[data-panel]").forEach((panel) => {
     panel.classList.toggle("hidden", panel.dataset.panel !== view);
   });
@@ -315,7 +316,7 @@ function renderMessengerActiveStrip() {
     item.type = "button";
     item.dataset.messengerProfile = "true";
     if (note) {
-      const noteBubble = makeElement("span", "absolute -top-7 left-1/2 z-20 max-w-20 -translate-x-1/2 truncate rounded-xl bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 shadow");
+      const noteBubble = makeElement("span", "pointer-events-auto absolute -top-8 left-1/2 z-20 max-w-20 -translate-x-1/2 rounded-xl bg-white px-2 py-1 text-[10px] font-semibold leading-3 text-slate-700 shadow");
       noteBubble.textContent = note.body;
       noteBubble.title = note.body;
       noteBubble.addEventListener("click", async (event) => {
