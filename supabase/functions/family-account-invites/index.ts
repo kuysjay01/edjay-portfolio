@@ -18,6 +18,7 @@ type FamilyProfile = {
   role: string;
   account_status: string;
   auth_user_id: string | null;
+  family_root_slug: string | null;
 };
 
 function respond(status: number, body: Record<string, unknown>) {
@@ -37,7 +38,7 @@ function createTemporaryPassword() {
 async function getFamilyProfile(admin: SupabaseClient, userId: string): Promise<FamilyProfile> {
   const { data, error } = await admin
     .from("family_profiles")
-    .select("slug,full_name,role,account_status,auth_user_id")
+    .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
     .eq("auth_user_id", userId)
     .maybeSingle();
   if (error) throw new Error("Could not verify the family profile.");
@@ -62,6 +63,21 @@ async function hasFamilyRelation(admin: SupabaseClient, firstSlug: string, secon
     if (data?.length) return true;
   }
   return false;
+}
+
+async function shareFamilyBranch(admin: SupabaseClient, firstSlug: string, secondSlug: string) {
+  const { data: profiles, error } = await admin
+    .from("family_profiles")
+    .select("slug,family_root_slug")
+    .in("slug", [firstSlug, secondSlug]);
+  if (error) throw new Error("Could not verify the family branch.");
+  if (!profiles || profiles.length !== 2) return false;
+  const firstProfile = profiles.find((profile) => profile.slug === firstSlug);
+  const secondProfile = profiles.find((profile) => profile.slug === secondSlug);
+  return Boolean(
+    firstProfile?.family_root_slug
+    && firstProfile.family_root_slug === secondProfile?.family_root_slug
+  );
 }
 
 function normalizeName(name: string) {
@@ -101,7 +117,7 @@ async function ensureMemberProfile(
 ): Promise<{ profile: FamilyProfile; created: boolean }> {
   const { data: profiles, error: profilesError } = await admin
     .from("family_profiles")
-    .select("slug,full_name,role,account_status,auth_user_id")
+    .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
     .eq("role", "member")
     .limit(1000);
   if (profilesError) throw new Error("Could not check the family member profile.");
@@ -122,7 +138,7 @@ async function ensureMemberProfile(
         full_name: name,
         role: "member"
       })
-      .select("slug,full_name,role,account_status,auth_user_id")
+      .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
       .maybeSingle();
     if (!createProfileError && createdProfile) {
       return { profile: createdProfile as FamilyProfile, created: true };
@@ -133,7 +149,7 @@ async function ensureMemberProfile(
 
     const { data: slugCollision, error: collisionError } = await admin
       .from("family_profiles")
-      .select("slug,full_name,role,account_status,auth_user_id")
+      .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
       .eq("slug", candidateSlug)
       .maybeSingle();
     if (collisionError) throw new Error("Could not check the family member profile URL.");
@@ -149,12 +165,22 @@ async function ensureMemberProfile(
 
 async function handleAddRelative(
   admin: SupabaseClient,
-  caller: SupabaseClient,
   creator: FamilyProfile,
   body: Record<string, unknown>
 ) {
-  if (creator.role !== "super_admin") {
-    throw new RequestError("Only a Super Admin can add family relationships.", 403);
+  if (creator.role !== "super_admin" && creator.role !== "member") {
+    throw new RequestError("Only a family member or Super Admin can add family relationships.", 403);
+  }
+  if (creator.role === "member") {
+    const { data: creatorInvite, error: creatorInviteError } = await admin
+      .from("family_account_invites")
+      .select("status,must_change_password")
+      .eq("recipient_auth_user_id", creator.auth_user_id || "")
+      .maybeSingle();
+    if (creatorInviteError) throw new Error("Could not verify family account access.");
+    if (creatorInvite && (creatorInvite.status !== "approved" || creatorInvite.must_change_password)) {
+      throw new RequestError("Your family account must be approved before you can add relatives.", 403);
+    }
   }
 
   const ownerName = typeof body.owner_name === "string" ? body.owner_name.trim().replace(/\s+/g, " ") : "";
@@ -171,6 +197,30 @@ async function handleAddRelative(
   if (relationType !== "spouse" && relationType !== "child") {
     throw new RequestError("Choose spouse or child as the relationship type.", 400);
   }
+  const validOwnerRelation = /^[1-9]\d{0,18}$/.test(ownerRelationId)
+    && /^[a-z0-9][a-z0-9-]{0,79}$/i.test(ownerRelationProfileSlug);
+  if (creator.role === "member") {
+    const memberOwnerSlug = ownerSlug || (validOwnerRelation ? ownerRelationProfileSlug : "");
+    if (!memberOwnerSlug) {
+      throw new RequestError("Choose your own profile or one of your child profiles.", 403);
+    }
+    if (memberOwnerSlug !== creator.slug) {
+      if (relationType !== "child") {
+        throw new RequestError("You can add children to your child profiles, but only your own spouse.", 403);
+      }
+      const { data: childLink, error: childLinkError } = await admin
+        .from("family_profile_relations")
+        .select("id")
+        .eq("profile_slug", creator.slug)
+        .eq("related_slug", memberOwnerSlug)
+        .eq("relation_type", "child")
+        .limit(1);
+      if (childLinkError) throw new Error("Could not verify your family relationship.");
+      if (!childLink?.length) {
+        throw new RequestError("You can only add grandchildren under your own child profile.", 403);
+      }
+    }
+  }
 
   let ownerProfile: FamilyProfile | null = null;
   let ownerCreatedSlug = "";
@@ -182,7 +232,7 @@ async function handleAddRelative(
     }
     const { data: rootSlugProfile, error: rootSlugError } = await admin
       .from("family_profiles")
-      .select("slug,full_name,role,account_status,auth_user_id")
+      .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
       .eq("slug", ownerSlug)
       .maybeSingle();
     if (rootSlugError) throw new Error("Could not verify the selected family branch.");
@@ -198,7 +248,7 @@ async function handleAddRelative(
   } else if (ownerSlug) {
     const { data, error } = await admin
       .from("family_profiles")
-      .select("slug,full_name,role,account_status,auth_user_id")
+      .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
       .eq("slug", ownerSlug)
       .maybeSingle();
     if (error) throw new Error("Could not verify the selected family member.");
@@ -221,7 +271,7 @@ async function handleAddRelative(
     if (ownerRelation.related_slug) {
       const { data, error } = await admin
         .from("family_profiles")
-        .select("slug,full_name,role,account_status,auth_user_id")
+        .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
         .eq("slug", ownerRelation.related_slug)
         .maybeSingle();
       if (error) throw new Error("Could not load the selected family member.");
@@ -267,6 +317,27 @@ async function handleAddRelative(
   if (!allowedOwnerNames.some((name) => normalizeName(name) === normalizeName(ownerProfile?.full_name || ""))) {
     throw new RequestError("The selected family member does not match the saved profile.", 409);
   }
+  if (creator.role === "member") {
+    if (!creator.family_root_slug || creator.family_root_slug !== ownerProfile.family_root_slug) {
+      throw new RequestError("You can only add relatives within your own family branch.", 403);
+    }
+    if (ownerProfile.slug !== creator.slug) {
+      if (relationType !== "child") {
+        throw new RequestError("You can add children to your child profiles, but only your own spouse.", 403);
+      }
+      const { data: childLink, error: childLinkError } = await admin
+        .from("family_profile_relations")
+        .select("id")
+        .eq("profile_slug", creator.slug)
+        .eq("related_slug", ownerProfile.slug)
+        .eq("relation_type", "child")
+        .limit(1);
+      if (childLinkError) throw new Error("Could not verify your family relationship.");
+      if (!childLink?.length) {
+        throw new RequestError("You can only add grandchildren under your own child profile.", 403);
+      }
+    }
+  }
 
   let relativeWasCreated = false;
   let relativeCreatedSlug = "";
@@ -280,6 +351,10 @@ async function handleAddRelative(
     }
     if (relativeProfile.account_status !== "active") {
       throw new RequestError("The matching family profile is disabled.", 409);
+    }
+    if (relativeProfile.family_root_slug
+      && relativeProfile.family_root_slug !== ownerProfile.family_root_slug) {
+      throw new RequestError("This person is already linked to a different family branch.", 409);
     }
 
     const { data: existingRelations, error: existingError } = await admin
@@ -328,7 +403,7 @@ async function handleAddRelative(
             relation_type: "spouse"
           }
         ];
-    const { error: insertError } = await caller
+    const { error: insertError } = await admin
       .from("family_profile_relations")
       .insert(relationRows);
     if (insertError) {
@@ -373,38 +448,63 @@ async function resolveRelativeProfile(
   if (!/^[1-9]\d{0,18}$/.test(relationId)) {
     throw new RequestError("Choose a valid family member.", 400);
   }
+  const requestedRelationProfileSlug = typeof relationProfileSlugValue === "string"
+    ? relationProfileSlugValue.trim()
+    : "";
   const relationProfileSlug = creator.role === "super_admin"
-    ? typeof relationProfileSlugValue === "string" ? relationProfileSlugValue.trim() : ""
-    : creator.slug;
+    ? requestedRelationProfileSlug
+    : requestedRelationProfileSlug || creator.slug;
   if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(relationProfileSlug)) {
     throw new RequestError("Choose a valid family profile for this relationship.", 400);
   }
 
   const { data: relationOwner, error: ownerError } = await admin
     .from("family_profiles")
-    .select("slug,full_name,role,account_status")
+    .select("slug,full_name,role,account_status,family_root_slug")
     .eq("slug", relationProfileSlug)
     .maybeSingle();
   if (ownerError) throw new Error("Could not verify the selected family relationship.");
   if (!relationOwner
     || relationOwner.role !== "member"
-    || relationOwner.account_status !== "active"
-    || (creator.role !== "super_admin" && relationOwner.slug !== creator.slug)) {
+    || relationOwner.account_status !== "active") {
     throw new RequestError("This family relationship is no longer available.", 404);
+  }
+  if (creator.role !== "super_admin") {
+    if (!creator.family_root_slug || creator.family_root_slug !== relationOwner.family_root_slug) {
+      throw new RequestError("This family relationship is outside your family branch.", 403);
+    }
+    if (relationOwner.slug !== creator.slug) {
+      const { data: directChild, error: childError } = await admin
+        .from("family_profile_relations")
+        .select("id")
+        .eq("profile_slug", creator.slug)
+        .eq("related_slug", relationOwner.slug)
+        .eq("relation_type", "child")
+        .limit(1);
+      if (childError) throw new Error("Could not verify the family relationship owner.");
+      if (!directChild?.length) {
+        throw new RequestError("You can only create an account for your child or grandchild.", 403);
+      }
+    }
   }
 
   const { data: relation, error: relationError } = await admin
     .from("family_profile_relations")
-    .select("id,related_slug,related_name")
+    .select("id,related_slug,related_name,relation_type")
     .eq("id", relationId)
     .eq("profile_slug", relationOwner.slug)
     .maybeSingle();
   if (relationError) throw new Error("Could not load the selected family member.");
   if (!relation) throw new RequestError("This family member is no longer linked to your profile.", 404);
+  if (creator.role !== "super_admin"
+    && relationOwner.slug !== creator.slug
+    && relation.relation_type !== "child") {
+    throw new RequestError("Only child profiles can be used to create a grandchild account.", 403);
+  }
   if (relation.related_slug) {
     return {
       targetSlug: relation.related_slug,
-      loginUsername: creator.role === "super_admin" ? relationOwner.full_name : creator.full_name
+      loginUsername: relationOwner.full_name
     };
   }
   if (normalizeName(relation.related_name) === normalizeName(relationOwner.full_name)) {
@@ -413,7 +513,7 @@ async function resolveRelativeProfile(
 
   const { data: profiles, error: profilesError } = await admin
     .from("family_profiles")
-    .select("slug,full_name,role,account_status,auth_user_id")
+    .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
     .eq("role", "member")
     .limit(1000);
   if (profilesError) throw new Error("Could not find the relative's profile.");
@@ -435,7 +535,7 @@ async function resolveRelativeProfile(
           full_name: relation.related_name.trim(),
           role: "member"
         })
-        .select("slug,full_name,role,account_status,auth_user_id")
+        .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
         .maybeSingle();
       if (!createProfileError) {
         target = createdProfile as FamilyProfile;
@@ -447,7 +547,7 @@ async function resolveRelativeProfile(
 
       const { data: slugCollision, error: collisionError } = await admin
         .from("family_profiles")
-        .select("slug,full_name,role,account_status,auth_user_id")
+        .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
         .eq("slug", candidateSlug)
         .maybeSingle();
       if (collisionError) throw new Error("Could not check the relative's profile URL.");
@@ -461,6 +561,10 @@ async function resolveRelativeProfile(
 
   if (target.slug === relationOwner.slug) {
     throw new RequestError("You cannot create another account for your own profile.", 400);
+  }
+  if (target.family_root_slug
+    && target.family_root_slug !== relationOwner.family_root_slug) {
+    throw new RequestError("This family member is linked to a different family branch.", 403);
   }
 
   const { data: linkedRelation, error: linkError } = await admin
@@ -485,13 +589,13 @@ async function resolveRelativeProfile(
     }
     return {
       targetSlug: currentRelation.related_slug,
-      loginUsername: creator.role === "super_admin" ? relationOwner.full_name : creator.full_name
+      loginUsername: relationOwner.full_name
     };
   }
 
   return {
     targetSlug: target.slug,
-    loginUsername: creator.role === "super_admin" ? relationOwner.full_name : creator.full_name
+    loginUsername: relationOwner.full_name
   };
 }
 
@@ -555,12 +659,15 @@ async function handleCreate(admin: SupabaseClient, user: User, creator: FamilyPr
 
   const { data: target, error: targetError } = await admin
     .from("family_profiles")
-    .select("slug,full_name,role,account_status,auth_user_id")
+    .select("slug,full_name,role,account_status,auth_user_id,family_root_slug")
     .eq("slug", targetSlug)
     .maybeSingle();
   if (targetError) throw new Error("Could not load the selected family profile.");
   if (!target || target.role !== "member" || target.account_status !== "active") {
     throw new RequestError("The selected active family profile was not found.", 404);
+  }
+  if (!isSuperAdmin && (!creator.family_root_slug || target.family_root_slug !== creator.family_root_slug)) {
+    throw new RequestError("You can only create accounts within your family branch.", 403);
   }
   if (target.auth_user_id) {
     throw new RequestError("This family profile already has a login account.", 409);
@@ -722,7 +829,9 @@ async function handleApprove(admin: SupabaseClient, user: User, creator: FamilyP
   if (!invite || invite.status !== "awaiting_creator_approval" || invite.must_change_password) {
     throw new RequestError("This account is not waiting for your approval.", 409);
   }
-  if (creator.role !== "super_admin" && !(await hasFamilyRelation(admin, creator.slug, invite.profile_slug))) {
+  if (creator.role !== "super_admin"
+    && !(await hasFamilyRelation(admin, creator.slug, invite.profile_slug))
+    && !(await shareFamilyBranch(admin, creator.slug, invite.profile_slug))) {
     throw new RequestError("The family relationship was removed, so this account cannot be approved.", 403);
   }
 
@@ -806,7 +915,7 @@ Deno.serve(async (request: Request) => {
       return respond(200, await handleApprove(admin, authData.user, creator, body));
     }
     if (action === "add_relative") {
-      return respond(201, await handleAddRelative(admin, callerClient, creator, body));
+      return respond(201, await handleAddRelative(admin, creator, body));
     }
     throw new RequestError("Choose a supported family account action.", 400);
   } catch (error) {

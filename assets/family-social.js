@@ -26,6 +26,10 @@ const client = config && createClient(config.url, config.publishableKey, {
 const state = {
   profile: null,
   profiles: [],
+  branchRootSlug: "",
+  branchTreeProfiles: [],
+  branchTreeRelations: [],
+  pendingRelativeOwner: null,
   profileBySlug: new Map(),
   onlineSlugs: new Set(),
   conversations: [],
@@ -523,19 +527,194 @@ function renderMessengerActiveStrip() {
 }
 
 async function loadProfiles() {
-  const { data, error } = await client
-    .from("family_profiles")
-    .select("slug,full_name,nickname,photo_url")
-    .eq("role", "member")
-    .eq("account_status", "active")
-    .not("auth_user_id", "is", null)
-    .order("full_name", { ascending: true });
+  const { data, error } = await client.rpc("family_social_branch_profiles");
   if (error) throw error;
   state.profiles = data || [];
   state.profileBySlug = new Map(state.profiles.map((profile) => [profile.slug, profile]));
   if (!state.profileBySlug.has(slug)) state.profileBySlug.set(slug, state.profile);
   renderMessengerActiveStrip();
   renderPresence();
+}
+
+function renderFamilyBranchTree() {
+  const list = document.getElementById("family-tree-list");
+  const empty = document.getElementById("family-tree-empty");
+  const title = document.getElementById("family-branch-title");
+  const profiles = state.branchTreeProfiles;
+  const profilesBySlug = new Map(profiles.map((profile) => [profile.slug, profile]));
+  const generationBySlug = new Map([[state.branchRootSlug, 0]]);
+
+  for (let pass = 0; pass < profiles.length; pass += 1) {
+    let changed = false;
+    state.branchTreeRelations.forEach((relation) => {
+      if (!relation.related_slug || relation.relation_type === "sibling") return;
+      if (relation.relation_type === "child" && generationBySlug.has(relation.profile_slug)) {
+        const generation = generationBySlug.get(relation.profile_slug) + 1;
+        if (!generationBySlug.has(relation.related_slug) || generationBySlug.get(relation.related_slug) > generation) {
+          generationBySlug.set(relation.related_slug, generation);
+          changed = true;
+        }
+      } else if (relation.relation_type === "parent" && generationBySlug.has(relation.related_slug)) {
+        const generation = generationBySlug.get(relation.related_slug) + 1;
+        if (!generationBySlug.has(relation.profile_slug) || generationBySlug.get(relation.profile_slug) > generation) {
+          generationBySlug.set(relation.profile_slug, generation);
+          changed = true;
+        }
+      } else if (relation.relation_type === "spouse") {
+        const spouseOwner = generationBySlug.has(relation.profile_slug)
+          ? relation.profile_slug
+          : generationBySlug.has(relation.related_slug) ? relation.related_slug : "";
+        const spouseSlug = spouseOwner === relation.profile_slug ? relation.related_slug : relation.profile_slug;
+        if (spouseOwner && !generationBySlug.has(spouseSlug)) {
+          const generation = generationBySlug.get(spouseOwner);
+          generationBySlug.set(spouseSlug, generation);
+          changed = true;
+        } else if (spouseOwner && generationBySlug.has(spouseSlug)) {
+          const generation = generationBySlug.get(spouseOwner);
+          if (generationBySlug.get(spouseSlug) > generation) {
+            generationBySlug.set(spouseSlug, generation);
+            changed = true;
+          }
+        }
+      }
+    });
+    if (!changed) break;
+  }
+
+  const root = profilesBySlug.get(state.branchRootSlug);
+  title.textContent = root ? `${root.full_name} Family` : "Your family";
+  list.replaceChildren();
+  empty.classList.toggle("hidden", profiles.length > 0);
+
+  const orderedProfiles = [...profiles].sort((first, second) => {
+    const firstGeneration = generationBySlug.get(first.slug) ?? Number.MAX_SAFE_INTEGER;
+    const secondGeneration = generationBySlug.get(second.slug) ?? Number.MAX_SAFE_INTEGER;
+    return firstGeneration - secondGeneration || first.full_name.localeCompare(second.full_name);
+  });
+  orderedProfiles.forEach((profile) => {
+    const card = makeElement("article", "overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3 text-center shadow-sm");
+    const profileLink = makeElement("a", "group block");
+    profileLink.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`;
+    const imageWrap = makeElement("span", "relative mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-cyan-800 text-xl font-bold text-white");
+    imageWrap.append(makeElement("span", "px-1", initials(profile.full_name)));
+    if (profile.photo_url) {
+      const image = makeElement("img", "absolute inset-0 h-full w-full object-cover");
+      image.src = familyAssetUrl(profile.photo_url);
+      image.alt = "";
+      image.onerror = () => image.remove();
+      imageWrap.append(image);
+    }
+    profileLink.append(imageWrap);
+    profileLink.append(makeElement("span", "mt-2 block truncate text-sm font-bold text-slate-900 group-hover:text-cyan-800", profile.full_name));
+    const generation = generationBySlug.get(profile.slug);
+    const generationName = profile.slug === state.branchRootSlug
+      ? "Family head"
+      : generation === undefined
+        ? "Family member"
+        : generation === 1
+          ? "Child or spouse"
+          : generation === 2
+            ? "Grandchild"
+            : `Generation ${generation}`;
+    profileLink.append(makeElement("span", "block truncate pt-1 text-xs text-slate-500", profile.relationship || generationName));
+    card.append(profileLink);
+
+    const isCurrentMember = profile.slug === slug;
+    const isDirectChild = state.branchTreeRelations.some((relation) =>
+      relation.profile_slug === slug
+      && relation.related_slug === profile.slug
+      && relation.relation_type === "child"
+    );
+    if (isCurrentMember || isDirectChild) {
+      const addRelative = makeElement("button", "mt-3 min-h-10 w-full rounded-lg border border-cyan-700/30 px-2 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-50", isCurrentMember ? "Add spouse or child" : "Add grandchild");
+      addRelative.type = "button";
+      addRelative.addEventListener("click", () => openBranchRelativeDialog(profile));
+      card.append(addRelative);
+    }
+
+    const accountRelation = state.branchTreeRelations.find((relation) =>
+      relation.related_slug === profile.slug
+      && (relation.relation_type === "child" || relation.relation_type === "spouse")
+    );
+    if (!profile.has_login && accountRelation) {
+      const createAccount = makeElement("button", "mt-2 min-h-10 w-full rounded-lg bg-cyan-800 px-2 py-2 text-xs font-bold text-white hover:bg-cyan-900", "Create login account");
+      createAccount.type = "button";
+      createAccount.addEventListener("click", () => createBranchFamilyAccount(profile, accountRelation, createAccount));
+      card.append(createAccount);
+    }
+    list.append(card);
+  });
+}
+
+function openBranchRelativeDialog(profile) {
+  const isCurrentMember = profile.slug === slug;
+  document.getElementById("branch-relative-title").textContent = isCurrentMember
+    ? `Add to ${profile.full_name}'s family`
+    : `Add a child under ${profile.full_name}`;
+  document.getElementById("branch-relative-help").textContent = isCurrentMember
+    ? "Add a spouse or child to your own family branch."
+    : "Add a grandchild under your child. Other branches cannot be selected.";
+  const spouseOption = document.querySelector("#branch-relative-type option[value='spouse']");
+  spouseOption.disabled = !isCurrentMember;
+  document.getElementById("branch-relative-type").value = isCurrentMember ? "child" : "child";
+  document.getElementById("branch-relative-name").value = "";
+  document.getElementById("branch-relative-status").classList.add("hidden");
+  document.getElementById("branch-relative-submit").disabled = false;
+  document.getElementById("branch-relative-submit").textContent = "Add to my family";
+  state.pendingRelativeOwner = profile;
+  openDialog("branch-relative-dialog");
+  document.getElementById("branch-relative-name").focus();
+}
+
+async function createBranchFamilyAccount(profile, relation, button) {
+  setBusy(button, true, "Creating login…");
+  try {
+    const { data, error } = await client.functions.invoke("family-account-invites", {
+      body: {
+        action: "create",
+        relation_id: String(relation.id),
+        relation_profile_slug: relation.profile_slug
+      }
+    });
+    if (error) {
+      let message = error.message || "Could not create the family login.";
+      if (error.context instanceof Response) {
+        const result = await error.context.clone().json().catch(() => null);
+        if (result?.error) message = result.error;
+      }
+      throw new Error(message);
+    }
+    if (!data?.temporary_password || !data?.profile_slug) {
+      throw new Error("The family account service returned an incomplete login setup.");
+    }
+
+    document.getElementById("branch-account-username").textContent = data.login_username || state.profile.full_name;
+    document.getElementById("branch-account-name").textContent = data.profile_name || profile.full_name;
+    document.getElementById("branch-account-password").textContent = data.temporary_password;
+    document.getElementById("branch-account-copy-status").classList.add("hidden");
+    openDialog("branch-account-created-dialog");
+    await Promise.all([loadProfiles(), loadFamilyBranchTree()]);
+    showStatus(`Created a login for ${data.profile_name}. Share the temporary password privately.`);
+  } catch (error) {
+    showStatus(getError(error, `Could not create a login for ${profile.full_name}.`), true);
+  } finally {
+    setBusy(button, false, "Creating login…");
+  }
+}
+
+async function loadFamilyBranchTree() {
+  const [
+    { data: profiles, error: profilesError },
+    { data: relations, error: relationsError }
+  ] = await Promise.all([
+    client.rpc("family_social_branch_tree"),
+    client.rpc("family_social_branch_relationships")
+  ]);
+  if (profilesError) throw profilesError;
+  if (relationsError) throw relationsError;
+  state.branchTreeProfiles = profiles || [];
+  state.branchTreeRelations = relations || [];
+  renderFamilyBranchTree();
 }
 
 function showProfileGate(message) {
@@ -589,14 +768,21 @@ async function initializeSession() {
     window.location.replace("member-account-setup.html");
     return false;
   }
+  const { data: branchRootSlug, error: branchError } = await client.rpc("family_social_current_root_slug");
+  if (branchError) throw branchError;
+  if (!branchRootSlug) {
+    showStatus("This family account is not assigned to a family branch yet. Contact the Super Admin.", true);
+    return false;
+  }
+  state.branchRootSlug = branchRootSlug;
   state.profile = profile;
   updateTopProfile();
   return true;
 }
 
 function subscribePresence() {
-  const channel = client.channel("family-presence", {
-    config: { presence: { key: slug } }
+  const channel = client.channel(`family-presence:${state.branchRootSlug}`, {
+    config: { private: true, presence: { key: slug } }
   });
   channel.on("presence", { event: "sync" }, () => {
     const next = new Set(Object.keys(channel.presenceState()));
@@ -2009,7 +2195,7 @@ async function applyCallSignal(payload) {
 }
 
 function attachCallChannel(call) {
-  const channel = client.channel(`family-call:${call.id}`);
+  const channel = client.channel(`family-call:${call.id}`, { config: { private: true } });
   channel.on("broadcast", { event: "signal" }, ({ payload }) => {
     applyCallSignal(payload).catch((error) => setCallStatus(getError(error, "Could not connect the call.")));
   });
@@ -2454,7 +2640,7 @@ async function startLiveSession() {
 
 async function runHostLive(row, stream) {
   const live = { id: row.id, title: row.title, role: "host", stream, peers: new Map(), pendingIce: new Map(), channel: null };
-  const channel = client.channel(`family-live:${row.id}`);
+  const channel = client.channel(`family-live:${row.id}`, { config: { private: true } });
   channel.on("broadcast", { event: "signal" }, ({ payload }) => {
     hostLiveSignal(live, payload).catch((error) => showLiveStatus(getError(error, "Could not connect a viewer."), true));
   });
@@ -2495,7 +2681,7 @@ async function watchLive(row) {
     pendingIce: [],
     channel: null
   };
-  const channel = client.channel(`family-live:${row.id}`);
+  const channel = client.channel(`family-live:${row.id}`, { config: { private: true } });
   channel.on("broadcast", { event: "signal" }, ({ payload }) => {
     viewerLiveSignal(live, payload).catch((error) => showLocalStatus(document.getElementById("live-player-status"), getError(error, "Could not join the live session."), true));
   });
@@ -2791,6 +2977,62 @@ document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => closeDialog(button.dataset.closeDialog));
 });
 
+document.getElementById("branch-relative-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const owner = state.pendingRelativeOwner;
+  const nameInput = document.getElementById("branch-relative-name");
+  const status = document.getElementById("branch-relative-status");
+  const submitButton = document.getElementById("branch-relative-submit");
+  if (!owner || !nameInput.value.trim()) return;
+
+  setBusy(submitButton, true, "Adding…");
+  status.classList.add("hidden");
+  try {
+    const { data, error } = await client.functions.invoke("family-account-invites", {
+      body: {
+        action: "add_relative",
+        owner_name: owner.full_name,
+        owner_slug: owner.slug,
+        relation_type: document.getElementById("branch-relative-type").value,
+        relative_name: nameInput.value.trim()
+      }
+    });
+    if (error) {
+      let message = error.message || "Could not add this family member.";
+      if (error.context instanceof Response) {
+        const result = await error.context.clone().json().catch(() => null);
+        if (result?.error) message = result.error;
+      }
+      throw new Error(message);
+    }
+
+    closeDialog("branch-relative-dialog");
+    state.pendingRelativeOwner = null;
+    await loadFamilyBranchTree();
+    showStatus(`${data.relative_name} was added to ${data.owner_name}'s family.`);
+  } catch (error) {
+    showLocalStatus(status, getError(error, "Could not add this family member."), true);
+  } finally {
+    setBusy(submitButton, false, "Adding…");
+  }
+});
+
+document.getElementById("branch-account-copy").addEventListener("click", async () => {
+  const password = document.getElementById("branch-account-password").textContent;
+  const status = document.getElementById("branch-account-copy-status");
+  try {
+    await navigator.clipboard.writeText(password);
+    showLocalStatus(status, "Temporary password copied. Share it privately.");
+  } catch (error) {
+    showLocalStatus(status, getError(error, "Could not copy the password. Select and copy it manually."), true);
+  }
+});
+
+document.getElementById("branch-account-created-dialog").addEventListener("close", () => {
+  document.getElementById("branch-account-password").textContent = "";
+  document.getElementById("branch-account-copy-status").classList.add("hidden");
+});
+
 document.getElementById("story-viewer").addEventListener("close", () => {
   const media = document.querySelector("#story-viewer-media video");
   if (media) media.pause();
@@ -2812,6 +3054,7 @@ async function initializeFamilyHome() {
     if (!ready) return;
     showStatus("Connecting to your family…");
     await loadProfiles();
+    await loadFamilyBranchTree();
     subscribePresence();
     await Promise.all([loadFeed(), loadStories(), loadNotes(), loadConversations(), loadLiveSessions()]);
     hideStatus();

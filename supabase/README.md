@@ -13,7 +13,8 @@
 11. Run `family-account-invites-migration.sql` to enable member-created accounts and approval gating.
 12. Run `family-account-service-role-migration.sql` to grant the Edge Function its required table and sequence access.
 13. Run `family-social-migration.sql` to enable the private family feed, stories, messaging, presence, calls, live sessions, and media bucket.
-14. Deploy `functions/family-account-invites/index.ts` as the `family-account-invites` Edge Function with JWT verification enabled.
+14. Run `family-branch-isolation-migration.sql` to create the eight independent family roots, link the known Miguel branch, and restrict family-home social data to each root.
+15. Deploy `functions/family-account-invites/index.ts` as the `family-account-invites` Edge Function with JWT verification enabled.
 
 Use the Supabase **Project URL** and **publishable/anon key** in the static website.
 Never commit or expose the `service_role` key or Facebook App Secret.
@@ -49,7 +50,9 @@ The family app is installable as a Progressive Web App from `auth/login.html`. A
 
 Family members can upload or replace their own JPG, PNG, or WebP profile picture (maximum 5 MB) from **My Profile**. Photos are publicly viewable on profiles; storage uploads and deletion are restricted to the active member's own profile folder. Super Admin accounts do not use the member photo uploader.
 
-After applying `family-social-migration.sql`, member sign-ins open the family-only home at `auth/family-home.html`. Profile and family editing remain on the separate member dashboard. The feed allows one post per member until that post is deleted; each post can include one photo (up to 5 MB) or one video (up to 15 MB). Stories last 24 hours and each member can have one current story. Private feed media can only be signed for approved family accounts and is removed when its post or story is deleted. Messages are text-only and limited to 2,000 characters. One-to-one video calls and live sessions use peer-to-peer WebRTC and are not recorded or stored; some restrictive networks may require a TURN relay that this free setup does not include. A finished live session must be deleted before its owner can start another.
+After applying `family-social-migration.sql` and `family-branch-isolation-migration.sql`, member sign-ins open the family-only home at `auth/family-home.html`. Family posts, stories, messages, groups, calls, live sessions, media, and the family tree are limited by database RLS to the member's assigned root branch. The eight root profiles are created without logins; a Super Admin can use **Create Login Account** on a root's family tree card. The app creates a temporary password for the Super Admin to share privately. The root member must change it and receive approval before using the family home. Profile and family editing remain on the separate member dashboard. The feed allows one post per member until that post is deleted; each post can include one photo (up to 5 MB) or one video (up to 15 MB). Stories last 24 hours and each member can have one current story. Private feed media can only be signed for approved accounts in the same family branch and is removed when its post or story is deleted. Messages are text-only and limited to 2,000 characters. One-to-one video calls and live sessions use peer-to-peer WebRTC and are not recorded or stored; some restrictive networks may require a TURN relay that this free setup does not include. A finished live session must be deleted before its owner can start another.
+
+After an approved root member signs in, **Family Tree** lets them add a spouse or child to their own profile. They can add grandchildren under their direct children's profiles, and create login accounts for linked relatives from the tree. The member who creates a login receives its temporary password and approves first access after the relative changes it. Realtime presence, call signaling, and live signaling use private channels with branch-scoped authorization.
 
 Recommended auth model:
 - Email or password sign-in for each profile
