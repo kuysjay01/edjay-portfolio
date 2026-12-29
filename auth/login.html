@@ -247,6 +247,7 @@
             }
           });
         };
+        profiles.forEach((profile) => addChildOption(profile, profile));
         relations.forEach((relation) => {
           const profile = profilesBySlug.get(relation.profile_slug);
           const related = relation.related_slug

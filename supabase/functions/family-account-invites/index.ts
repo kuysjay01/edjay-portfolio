@@ -83,23 +83,48 @@ function profileSlugBase(name: string) {
 async function resolveRelativeProfile(
   admin: SupabaseClient,
   creator: FamilyProfile,
-  relationIdValue: unknown
-): Promise<string> {
+  relationIdValue: unknown,
+  relationProfileSlugValue: unknown
+): Promise<{ targetSlug: string; loginUsername: string }> {
   const relationId = typeof relationIdValue === "string" ? relationIdValue : "";
   if (!/^[1-9]\d{0,18}$/.test(relationId)) {
     throw new RequestError("Choose a valid family member.", 400);
+  }
+  const relationProfileSlug = creator.role === "super_admin"
+    ? typeof relationProfileSlugValue === "string" ? relationProfileSlugValue.trim() : ""
+    : creator.slug;
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(relationProfileSlug)) {
+    throw new RequestError("Choose a valid family profile for this relationship.", 400);
+  }
+
+  const { data: relationOwner, error: ownerError } = await admin
+    .from("family_profiles")
+    .select("slug,full_name,role,account_status")
+    .eq("slug", relationProfileSlug)
+    .maybeSingle();
+  if (ownerError) throw new Error("Could not verify the selected family relationship.");
+  if (!relationOwner
+    || relationOwner.role !== "member"
+    || relationOwner.account_status !== "active"
+    || (creator.role !== "super_admin" && relationOwner.slug !== creator.slug)) {
+    throw new RequestError("This family relationship is no longer available.", 404);
   }
 
   const { data: relation, error: relationError } = await admin
     .from("family_profile_relations")
     .select("id,related_slug,related_name")
     .eq("id", relationId)
-    .eq("profile_slug", creator.slug)
+    .eq("profile_slug", relationOwner.slug)
     .maybeSingle();
   if (relationError) throw new Error("Could not load the selected family member.");
   if (!relation) throw new RequestError("This family member is no longer linked to your profile.", 404);
-  if (relation.related_slug) return relation.related_slug;
-  if (normalizeName(relation.related_name) === normalizeName(creator.full_name)) {
+  if (relation.related_slug) {
+    return {
+      targetSlug: relation.related_slug,
+      loginUsername: creator.role === "super_admin" ? relationOwner.full_name : creator.full_name
+    };
+  }
+  if (normalizeName(relation.related_name) === normalizeName(relationOwner.full_name)) {
     throw new RequestError("You cannot create another account for your own profile.", 400);
   }
 
@@ -151,7 +176,7 @@ async function resolveRelativeProfile(
     if (!target) throw new Error("Could not generate a unique profile URL for this relative.");
   }
 
-  if (target.slug === creator.slug) {
+  if (target.slug === relationOwner.slug) {
     throw new RequestError("You cannot create another account for your own profile.", 400);
   }
 
@@ -159,7 +184,7 @@ async function resolveRelativeProfile(
     .from("family_profile_relations")
     .update({ related_slug: target.slug })
     .eq("id", relation.id)
-    .eq("profile_slug", creator.slug)
+    .eq("profile_slug", relationOwner.slug)
     .is("related_slug", null)
     .select("id")
     .maybeSingle();
@@ -169,16 +194,22 @@ async function resolveRelativeProfile(
       .from("family_profile_relations")
       .select("related_slug")
       .eq("id", relation.id)
-      .eq("profile_slug", creator.slug)
+      .eq("profile_slug", relationOwner.slug)
       .maybeSingle();
     if (reloadError) throw new Error("Could not verify the family member's profile link.");
     if (!currentRelation?.related_slug) {
       throw new RequestError("This family member's profile changed. Please try again.", 409);
     }
-    return currentRelation.related_slug;
+    return {
+      targetSlug: currentRelation.related_slug,
+      loginUsername: creator.role === "super_admin" ? relationOwner.full_name : creator.full_name
+    };
   }
 
-  return target.slug;
+  return {
+    targetSlug: target.slug,
+    loginUsername: creator.role === "super_admin" ? relationOwner.full_name : creator.full_name
+  };
 }
 
 async function logActivity(
@@ -199,27 +230,39 @@ async function logActivity(
 }
 
 async function handleCreate(admin: SupabaseClient, user: User, creator: FamilyProfile, body: Record<string, unknown>) {
-  const { data: creatorInvite, error: creatorInviteError } = await admin
-    .from("family_account_invites")
-    .select("status,must_change_password")
-    .eq("recipient_auth_user_id", user.id)
-    .maybeSingle();
-  if (creatorInviteError) throw new Error("Could not verify account access.");
-  if (creatorInvite && (creatorInvite.status !== "approved" || creatorInvite.must_change_password)) {
-    throw new RequestError("Your family account must be approved before you can create another account.", 403);
-  }
-  if (creator.role !== "member") {
-    throw new RequestError("Only a family member can create a relative's account.", 403);
+  const isSuperAdmin = creator.role === "super_admin";
+  if (!isSuperAdmin) {
+    const { data: creatorInvite, error: creatorInviteError } = await admin
+      .from("family_account_invites")
+      .select("status,must_change_password")
+      .eq("recipient_auth_user_id", user.id)
+      .maybeSingle();
+    if (creatorInviteError) throw new Error("Could not verify account access.");
+    if (creatorInvite && (creatorInvite.status !== "approved" || creatorInvite.must_change_password)) {
+      throw new RequestError("Your family account must be approved before you can create another account.", 403);
+    }
+    if (creator.role !== "member") {
+      throw new RequestError("Only a family member or Super Admin can create a relative's account.", 403);
+    }
   }
   let targetSlug: string;
+  let loginUsername = creator.full_name;
   if (body.relation_id !== undefined) {
-    targetSlug = await resolveRelativeProfile(admin, creator, body.relation_id);
+    const resolved = await resolveRelativeProfile(admin, creator, body.relation_id, body.relation_profile_slug);
+    targetSlug = resolved.targetSlug;
+    loginUsername = resolved.loginUsername;
+    if (isSuperAdmin) {
+      const requestedSlug = typeof body.target_slug === "string" ? body.target_slug.trim() : "";
+      if (requestedSlug && requestedSlug !== targetSlug) {
+        throw new RequestError("The selected family member changed. Refresh the family tree and try again.", 409);
+      }
+    }
   } else {
     targetSlug = typeof body.target_slug === "string" ? body.target_slug.trim() : "";
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(targetSlug)) {
       throw new RequestError("Choose a valid family member.", 400);
     }
-    if (!(await hasFamilyRelation(admin, creator.slug, targetSlug))) {
+    if (!isSuperAdmin && !(await hasFamilyRelation(admin, creator.slug, targetSlug))) {
       throw new RequestError("Only a relative linked to your family profile can receive an account.", 403);
     }
   }
@@ -316,7 +359,7 @@ async function handleCreate(admin: SupabaseClient, user: User, creator: FamilyPr
   return {
     profile_slug: target.slug,
     profile_name: target.full_name,
-    login_username: creator.full_name,
+    login_username: isSuperAdmin ? target.full_name : loginUsername,
     temporary_password: temporaryPassword
   };
 }
@@ -380,21 +423,23 @@ async function handleApprove(admin: SupabaseClient, user: User, creator: FamilyP
   if (!/^[0-9a-f-]{36}$/i.test(inviteId)) {
     throw new RequestError("Choose a valid family account approval request.", 400);
   }
-  if (creator.role !== "member") {
-    throw new RequestError("Only the family member who created this account can approve it.", 403);
+  if (creator.role !== "member" && creator.role !== "super_admin") {
+    throw new RequestError("Only the family member who created this account or a Super Admin can approve it.", 403);
   }
 
-  const { data: invite, error: inviteError } = await admin
+  let inviteQuery = admin
     .from("family_account_invites")
     .select("id,profile_slug,creator_profile_slug,status,must_change_password")
-    .eq("id", inviteId)
-    .eq("creator_profile_slug", creator.slug)
-    .maybeSingle();
+    .eq("id", inviteId);
+  if (creator.role !== "super_admin") {
+    inviteQuery = inviteQuery.eq("creator_profile_slug", creator.slug);
+  }
+  const { data: invite, error: inviteError } = await inviteQuery.maybeSingle();
   if (inviteError) throw new Error("Could not load the family account approval request.");
   if (!invite || invite.status !== "awaiting_creator_approval" || invite.must_change_password) {
     throw new RequestError("This account is not waiting for your approval.", 409);
   }
-  if (!(await hasFamilyRelation(admin, creator.slug, invite.profile_slug))) {
+  if (creator.role !== "super_admin" && !(await hasFamilyRelation(admin, creator.slug, invite.profile_slug))) {
     throw new RequestError("The family relationship was removed, so this account cannot be approved.", 403);
   }
 
