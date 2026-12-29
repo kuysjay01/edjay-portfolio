@@ -30,7 +30,9 @@ jobs:
       - name: Generate sitemap from active family profiles
         run: node scripts/generate-sitemap.mjs
       - name: Stamp service worker cache version
-        run: node -e "const fs=require('fs'); const file='service-worker.js'; const source=fs.readFileSync(file,'utf8'); if(!source.includes('__PWA_VERSION__')) throw new Error('PWA version placeholder is missing'); fs.writeFileSync(file,source.replaceAll('__PWA_VERSION__',process.env.GITHUB_SHA));"
+        env:
+          PWA_BUILD_VERSION: ${{ github.sha }}
+        run: node -e "const fs=require('fs'); const file='service-worker.js'; const source=fs.readFileSync(file,'utf8'); const version=process.env.PWA_BUILD_VERSION; if(!version || !source.includes('__PWA_VERSION__')) throw new Error('PWA cache version could not be stamped'); const stamped=source.replaceAll('__PWA_VERSION__',version); if(stamped.includes('__PWA_VERSION__')) throw new Error('PWA cache version placeholder remains'); fs.writeFileSync(file,stamped); console.log('Stamped service worker cache version',version);"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
