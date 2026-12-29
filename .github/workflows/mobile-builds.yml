@@ -49,29 +49,3 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-  ios-simulator:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Install mobile dependencies
-        working-directory: mobile
-        run: npm ci
-      - name: Prepare app assets
-        working-directory: mobile
-        run: npm run prepare:web
-      - name: Sync iOS project
-        working-directory: mobile
-        run: npx cap sync ios
-      - name: Build iOS simulator app
-        working-directory: mobile
-        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Fanyawan-Davi-Fam-iOS-simulator-preview
-          path: mobile/build/ios/Build/Products/Debug-iphonesimulator/App.app
-          if-no-files-found: error
-          retention-days: 14
