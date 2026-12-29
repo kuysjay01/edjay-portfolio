@@ -58,7 +58,10 @@ const state = {
   storyBySlug: new Map(),
   mediaRecorder: null,
   recordedChunks: [],
-  recentUnreadMessages: []
+  recentUnreadMessages: [],
+  messageSnapshotReady: false,
+  reactionSnapshotReady: false,
+  seenReactionKeys: new Set()
 };
 
 const unreadStorageKey = `family-message-unread:${slug || "member"}`;
@@ -113,6 +116,41 @@ function showStatus(message, isError = false) {
 
 function hideStatus() {
   statusBox.classList.add("hidden");
+}
+
+function showFamilyActivity({ title, message, notificationBody, openView = "notifications", tag }) {
+  const container = document.getElementById("activity-toast-container");
+  if (!container) return;
+
+  const toast = makeElement("button", "pointer-events-auto w-full rounded-2xl border border-cyan-200 bg-white p-4 text-left shadow-xl");
+  toast.type = "button";
+  toast.append(
+    makeElement("span", "block text-sm font-bold text-slate-900", title),
+    makeElement("span", "mt-1 block break-words text-sm text-slate-700", message)
+  );
+  toast.addEventListener("click", () => {
+    setView(openView);
+    toast.remove();
+  });
+  container.append(toast);
+  window.setTimeout(() => toast.remove(), 10000);
+
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const appUrl = new URL(`family-home.html?open=${encodeURIComponent(openView)}`, window.location.href);
+  const options = {
+    body: notificationBody,
+    tag,
+    icon: new URL("../assets/pwa-icon-192.png", window.location.href).href,
+    badge: new URL("../assets/pwa-icon-192.png", window.location.href).href,
+    data: { url: appUrl.href }
+  };
+  navigator.serviceWorker?.ready
+    .then((registration) => registration.showNotification("Fanyawan & Davi Fam", options))
+    .catch((error) => console.warn("Could not display the phone notification:", error));
+}
+
+function phoneNotificationsEnabled() {
+  return typeof Notification !== "undefined" && Notification.permission === "granted";
 }
 
 function showLocalStatus(element, message, isError = false) {
@@ -298,6 +336,24 @@ async function loadNotifications() {
     list.append(item);
   });
 }
+
+document.getElementById("enable-notifications").addEventListener("click", async () => {
+  const status = document.getElementById("notifications-permission-status");
+  if (typeof Notification === "undefined") {
+    status.textContent = "This browser does not support phone notifications.";
+    return;
+  }
+  try {
+    const permission = Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+    status.textContent = permission === "granted"
+      ? "Phone notifications are enabled. Alerts arrive while the family app is open; message text stays inside the app."
+      : "Notifications are blocked. Allow them in your browser or phone settings, then try again.";
+  } catch (error) {
+    status.textContent = getError(error, "Could not enable phone notifications.");
+  }
+});
 
 function showLiveStatus(message, isError = false) {
   showLocalStatus(document.getElementById("live-status"), message, isError);
@@ -933,7 +989,13 @@ async function initializeSession() {
     return false;
   }
   const { data, error } = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-  if (error || !data.session) {
+  if (error) {
+    const status = Number(error.status || 0);
+    if (error.name === "AuthRetryableFetchError" || status === 0 || status >= 500) throw error;
+    showProfileGate("session-expired");
+    return false;
+  }
+  if (!data.session) {
     showProfileGate("session-expired");
     return false;
   }
@@ -1023,11 +1085,34 @@ async function loadFeed() {
   if (ids.length) {
     const { data, error: reactionsError } = await client
       .from("family_post_reactions")
-      .select("post_id,profile_slug,reaction_type")
+      .select("post_id,profile_slug,reaction_type,created_at")
       .in("post_id", ids);
     if (reactionsError) throw reactionsError;
     reactions = data || [];
   }
+  const postsById = new Map((posts || []).map((post) => [post.id, post]));
+  const nextReactionKeys = new Set();
+  reactions.forEach((reaction) => {
+    const key = `${reaction.post_id}:${reaction.profile_slug}:${reaction.reaction_type}:${reaction.created_at}`;
+    nextReactionKeys.add(key);
+    if (
+      state.reactionSnapshotReady
+      && !state.seenReactionKeys.has(key)
+      && reaction.profile_slug !== slug
+      && postsById.get(reaction.post_id)?.profile_slug === slug
+    ) {
+      const person = getProfile(reaction.profile_slug).full_name;
+      showFamilyActivity({
+        title: "New reaction",
+        message: `${person} reacted to your family post.`,
+        notificationBody: "Someone reacted to your family post.",
+        tag: `family-reaction-${key}`,
+        openView: "notifications"
+      });
+    }
+  });
+  state.seenReactionKeys = nextReactionKeys;
+  state.reactionSnapshotReady = true;
   let comments = [];
   if (ids.length) {
     const { data, error: commentsError } = await client
@@ -1643,11 +1728,28 @@ async function loadConversations() {
     const ids = conversations.map((conversation) => conversation.id);
     const { data: recentMessages, error: messagesError } = await client
       .from("family_messages")
-      .select("conversation_id,body,created_at,sender_profile_slug")
+      .select("id,conversation_id,body,created_at,sender_profile_slug")
       .in("conversation_id", ids)
       .order("created_at", { ascending: false })
       .limit(1000);
     if (messagesError) throw messagesError;
+    const previousMessageIds = new Set(state.recentUnreadMessages.map((message) => message.id));
+    if (state.messageSnapshotReady) {
+      (recentMessages || []).filter((message) =>
+        message.sender_profile_slug !== slug && !previousMessageIds.has(message.id)
+      ).forEach((message) => {
+        const sender = getProfile(message.sender_profile_slug).full_name;
+        const conversation = conversations.find((item) => item.id === message.conversation_id);
+        showFamilyActivity({
+          title: `Message from ${sender}`,
+          message: message.body || "You received a family message.",
+          notificationBody: "You received a new family message. Open the app to read it.",
+          tag: `family-message-${message.id}`,
+          openView: conversation?.is_group ? "groups" : "messages"
+        });
+      });
+    }
+    state.messageSnapshotReady = true;
     const lastMessageByConversation = new Map();
     (recentMessages || []).forEach((message) => {
       if (!lastMessageByConversation.has(message.conversation_id)) lastMessageByConversation.set(message.conversation_id, message);
@@ -1656,6 +1758,9 @@ async function loadConversations() {
       conversation.lastMessage = lastMessageByConversation.get(conversation.id) || null;
     });
     state.recentUnreadMessages = recentMessages || [];
+  } else {
+    state.recentUnreadMessages = [];
+    state.messageSnapshotReady = true;
   }
   state.conversations = conversations;
   const read = getReadState();
@@ -2634,7 +2739,16 @@ async function pollIncomingCalls() {
   if (!call || state.seenCalls.has(call.id)) return;
   state.seenCalls.add(call.id);
   state.pendingCall = call;
-  document.getElementById("incoming-call-label").textContent = `${getProfile(call.caller_profile_slug).full_name} is calling you by ${call.call_type === "voice" ? "voice" : "video"}.`;
+  const callerName = getProfile(call.caller_profile_slug).full_name;
+  const callType = call.call_type === "voice" ? "voice" : "video";
+  document.getElementById("incoming-call-label").textContent = `${callerName} is calling you by ${callType}.`;
+  showFamilyActivity({
+    title: "Incoming family call",
+    message: `${callerName} is calling you by ${callType}.`,
+    notificationBody: "A family member is calling you.",
+    tag: `family-call-${call.id}`,
+    openView: "messages"
+  });
   openDialog("story-alert");
 }
 
@@ -3392,6 +3506,8 @@ async function initializeFamilyHome() {
   startupSummary.textContent = "Everything is ready. Opening your family home...";
   startupScreen.setAttribute("aria-busy", "false");
   startupScreen.classList.add("hidden");
+  const requestedView = new URLSearchParams(window.location.search).get("open");
+  if (["messages", "groups", "notifications"].includes(requestedView)) setView(requestedView);
   window.clearInterval(state.feedTimer);
   state.feedTimer = window.setInterval(() => {
     if (document.visibilityState === "visible") {
@@ -3401,12 +3517,15 @@ async function initializeFamilyHome() {
       loadNotes().catch((error) => showStatus(getError(error, "Could not refresh family notes."), true));
       loadConversations().catch((error) => showStatus(getError(error, "Could not refresh conversations."), true));
       loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not refresh live sessions."), true));
+    } else if (phoneNotificationsEnabled()) {
+      loadFeed().catch((error) => console.warn("Could not check for new family reactions:", error));
+      loadConversations().catch((error) => console.warn("Could not check for new family messages:", error));
     }
   }, 20000);
   window.clearInterval(state.incomingTimer);
   state.incomingTimer = window.setInterval(() => {
-    if (document.visibilityState === "visible") pollIncomingCalls();
-  }, 3500);
+    if (document.visibilityState === "visible" || phoneNotificationsEnabled()) pollIncomingCalls();
+  }, 10000);
 }
 
 initializeFamilyHome();

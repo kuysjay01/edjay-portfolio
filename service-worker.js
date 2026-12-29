@@ -67,6 +67,23 @@ self.addEventListener("message", (event) => {
   }
 });
 
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  let targetUrl = new URL(event.notification.data?.url || "auth/family-home.html", self.registration.scope);
+  if (targetUrl.origin !== self.location.origin) {
+    targetUrl = new URL("auth/family-home.html", self.registration.scope);
+  }
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const windowClient of windows) {
+      if (new URL(windowClient.url).origin !== targetUrl.origin) continue;
+      await windowClient.navigate(targetUrl.href);
+      return windowClient.focus();
+    }
+    return self.clients.openWindow(targetUrl.href);
+  })());
+});
+
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const cacheNames = await caches.keys();

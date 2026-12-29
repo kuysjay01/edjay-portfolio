@@ -59,6 +59,8 @@ After applying `family-social-migration.sql`, `family-branch-isolation-migration
 
 After a root member changes their temporary password, the account is approved automatically and opens the Family Home. **Manage my profile** contains that member's private family tree, where they can add a spouse or child, add grandchildren under their direct children's profiles, and create login accounts for linked relatives. The Friends view supports requests between approved family members; only accepted friends can see one another's posts, while private chats, calls, and group chats remain available across branches. The member who creates a relative's login receives its temporary password and approves that relative's first access after the password is changed. Realtime presence, call signaling, and live signaling use private channels shared across the eight family branches.
 
+The login page builds member choices from active linked profiles instead of hard-coded names, and account creation rejects profiles that already have a linked login. Family Home keeps saved sessions after retryable network failures. Phone notifications are opt-in and use generic lock-screen text; the full message appears only in the in-app alert. Live alerts require the app to remain open (on iPhone, installed on the Home Screen); background push while the app is closed is not configured.
+
 Recommended auth model:
 - Email or password sign-in for each profile
 - Super Admin is a separate account
