@@ -1,7 +1,7 @@
 {
   "id": "./auth/login.html",
   "name": "Fanyawan & Davi Fam",
-  "short_name": "Davi Fam",
+  "short_name": "Fanyawan & Davi Fam",
   "description": "Private family profiles, messages, and updates.",
   "start_url": "./auth/login.html",
   "scope": "./",
