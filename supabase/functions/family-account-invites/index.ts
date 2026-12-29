@@ -604,14 +604,15 @@ async function logActivity(
   actorUserId: string,
   actorSlug: string,
   targetSlug: string,
-  action: string
+  action: string,
+  details: Record<string, unknown> = {}
 ) {
   const { error } = await admin.from("account_activity").insert({
     actor_auth_user_id: actorUserId,
     actor_profile_slug: actorSlug,
     target_profile_slug: targetSlug,
     action,
-    details: {}
+    details
   });
   if (error) throw new Error("The account activity could not be recorded.");
 }
@@ -875,8 +876,8 @@ async function handlePasswordReset(
 
 async function handleCompletePasswordSetup(admin: SupabaseClient, user: User, body: Record<string, unknown>) {
   const newPassword = typeof body.new_password === "string" ? body.new_password : "";
-  if (newPassword.length < 12 || newPassword.length > 128) {
-    throw new RequestError("Choose a password between 12 and 128 characters.", 400);
+  if (newPassword.length < 6 || newPassword.length > 128) {
+    throw new RequestError("Choose a password between 6 and 128 characters.", 400);
   }
 
   const { data: invite, error: inviteError } = await admin
@@ -889,15 +890,30 @@ async function handleCompletePasswordSetup(admin: SupabaseClient, user: User, bo
     throw new RequestError("This account does not need an initial password change.", 409);
   }
 
+  const { data: profile, error: profileError } = await admin
+    .from("family_profiles")
+    .select("slug,role,account_status,family_root_slug")
+    .eq("slug", invite.profile_slug)
+    .maybeSingle();
+  if (profileError) throw new Error("Could not verify the family account type.");
+  if (!profile || profile.role !== "member" || profile.account_status !== "active") {
+    throw new RequestError("An active family profile is required to finish account setup.", 403);
+  }
+  const isFamilyRoot = familyRoots.has(profile.slug)
+    && profile.family_root_slug === profile.slug;
+
   const { error: passwordError } = await admin.auth.admin.updateUserById(user.id, { password: newPassword });
   if (passwordError) throw new RequestError(passwordError.message, 400);
 
+  const setupCompletedAt = new Date().toISOString();
+  const nextStatus = isFamilyRoot ? "approved" : "awaiting_creator_approval";
   const { data: updatedInvite, error: updateError } = await admin
     .from("family_account_invites")
     .update({
-      status: "awaiting_creator_approval",
+      status: nextStatus,
       must_change_password: false,
-      first_login_at: new Date().toISOString()
+      first_login_at: setupCompletedAt,
+      approved_at: isFamilyRoot ? setupCompletedAt : null
     })
     .eq("id", invite.id)
     .eq("status", "awaiting_first_login")
@@ -909,22 +925,30 @@ async function handleCompletePasswordSetup(admin: SupabaseClient, user: User, bo
   }
 
   try {
-    await logActivity(admin, user.id, invite.profile_slug, invite.profile_slug, "family_account_approval_requested");
+    await logActivity(
+      admin,
+      user.id,
+      invite.profile_slug,
+      invite.profile_slug,
+      isFamilyRoot ? "family_account_approved" : "family_account_approval_requested",
+      isFamilyRoot ? { method: "automatic_family_root_access" } : {}
+    );
   } catch (error) {
     const { error: rollbackError } = await admin
       .from("family_account_invites")
       .update({
         status: "awaiting_first_login",
         must_change_password: true,
-        first_login_at: null
+        first_login_at: null,
+        approved_at: null
       })
       .eq("id", invite.id)
-      .eq("status", "awaiting_creator_approval");
+      .eq("status", nextStatus);
     if (rollbackError) console.error("Could not restore the password-setup request state:", rollbackError);
     throw error;
   }
 
-  return { status: "awaiting_creator_approval" };
+  return { status: nextStatus };
 }
 
 async function handleApprove(admin: SupabaseClient, user: User, creator: FamilyProfile, body: Record<string, unknown>) {
