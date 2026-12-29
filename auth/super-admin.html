@@ -263,6 +263,16 @@
       const familyTreeCount = document.getElementById("family-tree-count");
       const familyTreeDetail = document.getElementById("family-tree-detail");
       const familyTreeSelected = document.getElementById("family-tree-selected");
+      const familySidebarRoots = [
+        { name: "Atam David", href: "../profiles/atam-david/" },
+        { name: "Enang Tiana Lasib", href: "../profiles/enang-tiana/" },
+        { name: "Lamfana Tiana Tok", href: "../profiles/lamfana-tiana/" },
+        { name: "Gusting Tiana", href: "../profiles/gusting-tiana/" },
+        { name: "Gumising Tiana", href: "../profiles/gumising-tiana/" },
+        { name: "Fening Tiana Lawian", href: "../profiles/fening-tiana/" },
+        { name: "Miguel Tiana", href: "../profiles/miguel-tiana/" },
+        { name: "Lita Tiana Tubong", href: "../profiles/lita-tiana/" }
+      ];
       const familyApprovalList = document.getElementById("family-approval-list");
       const familyApprovalCount = document.getElementById("family-approval-count");
       const familyAccountCreatedDialog = document.getElementById("family-account-created-dialog");
@@ -517,87 +527,21 @@
         return card;
       }
 
-      function appendSidebarFamilyDetails(parent, person, ancestors = new Set(), depth = 0) {
-        if (!person.profile || depth >= 10) return false;
-        const currentPath = new Set(ancestors);
-        currentPath.add(person.profile.slug);
-        const spouses = relatedPeople(person.profile, "spouse");
-        const children = relatedPeople(person.profile, "child")
-          .filter((child) => !child.profile || !currentPath.has(child.profile.slug));
-        if (!spouses.length && !children.length) return false;
-
-        if (spouses.length) {
-          const spouseSection = document.createElement("div");
-          spouseSection.className = "mt-2";
-          addText(spouseSection, "p", "text-[10px] font-bold uppercase tracking-wider text-slate-500",
-            spouses.length > 1 ? "Spouses" : "Spouse");
-          const spouseList = document.createElement("ul");
-          spouseList.className = "mt-1 grid gap-1";
-          spouses.forEach((spouse) => addText(spouseList, "li", "break-words text-xs text-slate-300", spouse.name));
-          spouseSection.append(spouseList);
-          parent.append(spouseSection);
-        }
-
-        if (children.length) {
-          const childrenSection = document.createElement("div");
-          childrenSection.className = "mt-2";
-          addText(childrenSection, "p", "text-[10px] font-bold uppercase tracking-wider text-slate-500", "Children");
-          const childrenList = document.createElement("ul");
-          childrenList.className = "mt-1 grid gap-1 border-l border-slate-700 pl-3";
-          children.forEach((child) => {
-            const childItem = document.createElement("li");
-            childItem.className = "break-words text-xs text-slate-300";
-            addText(childItem, "span", "", child.name);
-            appendSidebarFamilyDetails(childItem, child, currentPath, depth + 1);
-            childrenList.append(childItem);
-          });
-          childrenSection.append(childrenList);
-          parent.append(childrenSection);
-        }
-        return true;
-      }
-
       function renderFamilyTree() {
         const roots = siblingRoots();
-        familyTreeCount.textContent = String(roots.length);
+        familyTreeCount.textContent = String(familySidebarRoots.length);
         familyTreeRootList.replaceChildren();
+        familySidebarRoots.forEach((family) => {
+          const link = addText(familyTreeRootList, "a", "block min-h-10 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800", family.name);
+          link.href = family.href;
+        });
         familyTreeDetail.replaceChildren();
         if (!roots.length) {
-          addText(familyTreeRootList, "p", "px-3 py-2 text-xs leading-5 text-slate-400", "No sibling relationships found. Add family links first.");
           addText(familyTreeDetail, "p", "rounded-xl border border-slate-800 p-4 text-sm text-slate-400", "There are no sibling links to display yet.");
           familyTreeSelected.textContent = "";
           return;
         }
         if (!roots.some((root) => root.key === selectedFamilyRoot)) selectedFamilyRoot = roots[0].key;
-
-        roots.forEach((root) => {
-          const group = document.createElement("details");
-          group.className = "rounded-lg";
-          group.dataset.familyRoot = root.key;
-          group.open = root.key === selectedFamilyRoot;
-          const summary = addText(group, "summary", `min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm ${root.key === selectedFamilyRoot ? "bg-cyan-500/15 font-semibold text-cyan-200" : "text-slate-300 hover:bg-slate-800"}`, root.name);
-          summary.setAttribute("aria-current", String(root.key === selectedFamilyRoot));
-          summary.addEventListener("click", () => {
-            selectedFamilyRoot = root.key;
-            familyTreeSelected.textContent = root.name;
-            familyTreeDetail.replaceChildren(renderFamilyPerson(root, 0, new Set()));
-            familyTreeRootList.querySelectorAll("summary").forEach((item) => {
-              const isSelected = item.parentElement.dataset.familyRoot === root.key;
-              item.classList.toggle("bg-cyan-500/15", isSelected);
-              item.classList.toggle("font-semibold", isSelected);
-              item.classList.toggle("text-cyan-200", isSelected);
-              item.classList.toggle("text-slate-300", !isSelected);
-              item.setAttribute("aria-current", String(isSelected));
-            });
-          });
-          const members = document.createElement("div");
-          members.className = "mx-3 mb-2 border-l border-slate-700 py-1 pl-3";
-          if (!appendSidebarFamilyDetails(members, root)) {
-            addText(members, "p", "text-xs text-slate-500", "No linked spouse or children yet.");
-          }
-          group.append(members);
-          familyTreeRootList.append(group);
-        });
 
         const selected = roots.find((root) => root.key === selectedFamilyRoot);
         familyTreeSelected.textContent = selected.name;
