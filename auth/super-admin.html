@@ -237,6 +237,18 @@
       </div>
     </div>
   </dialog>
+  <dialog id="family-account-create-dialog" class="w-[min(94vw,34rem)] rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/80" aria-labelledby="family-account-create-title">
+    <div class="p-5 sm:p-6">
+      <p class="text-xs font-bold uppercase tracking-[.16em] text-cyan-400">Family login</p>
+      <h2 id="family-account-create-title" class="mt-1 font-serif text-2xl">Family account</h2>
+      <p id="family-account-create-name" class="mt-2 text-sm text-slate-300"></p>
+      <p id="family-account-create-hint" class="mt-3 text-xs leading-5 text-amber-200">A temporary password will appear after you confirm. Share it privately; the family member must change it before access is approved.</p>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <button id="family-account-create-cancel" type="button" class="min-h-11 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold">Cancel</button>
+        <button id="family-account-create-confirm" type="button" class="min-h-11 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950">Create Login Account</button>
+      </div>
+    </div>
+  </dialog>
   <script>
     (() => {
       const config = window.SUPABASE_CONFIG;
@@ -263,6 +275,8 @@
       const familyTreeCount = document.getElementById("family-tree-count");
       const familyTreeDetail = document.getElementById("family-tree-detail");
       const familyTreeSelected = document.getElementById("family-tree-selected");
+      const familyAccountCreateDialog = document.getElementById("family-account-create-dialog");
+      let pendingFamilyAccount = null;
       const familySidebarRoots = [
         { name: "Atam David", href: "../profiles/atam-david/" },
         { name: "Enang Tiana Lasib", href: "../profiles/enang-tiana/" },
@@ -270,7 +284,7 @@
         { name: "Gusting Tiana", href: "../profiles/gusting-tiana/" },
         { name: "Gumising Tiana", href: "../profiles/gumising-tiana/" },
         { name: "Fening Tiana Lawian", href: "../profiles/fening-tiana/" },
-        { name: "Miguel Tiana", href: "../profiles/miguel-tiana/" },
+        { name: "Miguel Tiana", treeKey: "miguel-tiana" },
         { name: "Lita Tiana Tubong", href: "../profiles/lita-tiana/" }
       ];
       const familyApprovalList = document.getElementById("family-approval-list");
@@ -283,6 +297,7 @@
       let familyRelations = [];
       let familyInvites = [];
       let selectedFamilyRoot = "";
+      let selectedFamilyView = "";
       let editingSlug = "";
       let activityOffset = 0;
       let isLoadingMore = false;
@@ -411,26 +426,66 @@
         return Array.from(roots.entries()).map(([key, person]) => ({ key, ...person }));
       }
 
-      function createAccountStatus(person, parentElement) {
+      function familyAccountState(person) {
         const profile = person.profile;
         const matches = profile ? [profile] : profilesByName(person.name);
         const matchedProfile = matches.length === 1 ? matches[0] : null;
         const invite = matchedProfile && familyInvites.find((item) => item.profile_slug === matchedProfile.slug);
-        if (matchedProfile?.account_status === "disabled") {
+        if (matchedProfile?.account_status === "disabled") return { kind: "disabled", profile: matchedProfile };
+        if (invite) return { kind: "invite", invite, profile: matchedProfile };
+        if (matchedProfile?.auth_user_id) return { kind: "linked", profile: matchedProfile };
+        if (matches.length > 1) return { kind: "ambiguous", profiles: matches };
+        if (person.relation?.id || person.profile) return { kind: "create", profile: matchedProfile };
+        return { kind: "unlinked", profile: matchedProfile };
+      }
+
+      function openFamilyAccountCreateDialog(person, trigger) {
+        const state = familyAccountState(person);
+        const canCreate = state.kind === "create";
+        const messages = {
+          create: `Create a login for ${person.name}?`,
+          disabled: `${person.name}'s account is disabled.`,
+          invite: `${person.name} already has a login setup in progress.`,
+          linked: `${person.name} already has a login account.`,
+          ambiguous: `More than one profile matches ${person.name}. Ask an admin to link the correct one.`,
+          unlinked: `${person.name} needs a linked family profile before an account can be created.`
+        };
+        pendingFamilyAccount = canCreate ? { person, trigger } : null;
+        document.getElementById("family-account-create-title").textContent = canCreate ? "Create the login account?" : "Family account";
+        document.getElementById("family-account-create-name").textContent = messages[state.kind];
+        document.getElementById("family-account-create-hint").hidden = !canCreate;
+        document.getElementById("family-account-create-confirm").hidden = !canCreate;
+        document.getElementById("family-account-create-cancel").textContent = canCreate ? "Cancel" : "Close";
+        familyAccountCreateDialog.showModal();
+      }
+
+      function appendFamilyPersonName(parent, person, className = "break-words font-semibold text-slate-100") {
+        const heading = addText(parent, "h3", className, "");
+        const name = addText(heading, "button", `text-left ${className} hover:text-cyan-200`, person.name);
+        name.type = "button";
+        name.addEventListener("click", () => openFamilyAccountCreateDialog(person, name));
+        return name;
+      }
+
+      function createAccountStatus(person, parentElement) {
+        const state = familyAccountState(person);
+        if (state.kind === "disabled") {
           addText(parentElement, "span", "rounded-full border border-amber-500/30 px-2.5 py-1 text-xs text-amber-200",
-            matchedProfile.auth_user_id ? "Account disabled" : "Profile disabled");
-        } else if (invite) {
+            state.profile.auth_user_id ? "Account disabled" : "Profile disabled");
+        } else if (state.kind === "invite") {
           addText(parentElement, "span", "rounded-full border border-cyan-500/30 px-2.5 py-1 text-xs text-cyan-200",
-            invite.status === "approved" ? "Account ready" : "Setup in progress");
-        } else if (matchedProfile?.auth_user_id) {
-          addText(parentElement, "span", `rounded-full border px-2.5 py-1 text-xs ${matchedProfile.account_status === "active" ? "border-emerald-500/30 text-emerald-200" : "border-amber-500/30 text-amber-200"}`,
-            matchedProfile.account_status === "active" ? "Account linked" : "Account disabled");
-        } else if (matches.length > 1) {
+            state.invite.status === "approved" ? "Account ready" : "Setup in progress");
+        } else if (state.kind === "linked") {
+          addText(parentElement, "span", `rounded-full border px-2.5 py-1 text-xs ${state.profile.account_status === "active" ? "border-emerald-500/30 text-emerald-200" : "border-amber-500/30 text-amber-200"}`,
+            state.profile.account_status === "active" ? "Account linked" : "Account disabled");
+        } else if (state.kind === "ambiguous") {
           addText(parentElement, "span", "rounded-full border border-amber-500/30 px-2.5 py-1 text-xs text-amber-200", "Profile needs review");
-        } else {
+        } else if (state.kind === "create") {
           const button = addText(parentElement, "button", "min-h-10 rounded-lg bg-cyan-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400", "Create Login Account");
           button.type = "button";
-          button.addEventListener("click", () => createFamilyAccount(person, button));
+          button.addEventListener("click", () => openFamilyAccountCreateDialog(person, button));
+        } else {
+          addText(parentElement, "span", "rounded-full border border-slate-700 px-2.5 py-1 text-xs text-slate-400", "Profile needs linking");
         }
       }
 
@@ -469,14 +524,14 @@
         return Array.from(people.values()).sort((first, second) => first.name.localeCompare(second.name));
       }
 
-      function renderFamilyPerson(person, depth, ancestors) {
+      function renderFamilyPerson(person, depth, ancestors, includeRelations = true) {
         const card = document.createElement("article");
         card.className = `min-w-0 rounded-xl border border-slate-700 bg-slate-950/60 p-3 sm:p-4 ${depth ? "ml-3 border-l-2 border-l-cyan-500/40 sm:ml-6" : ""}`;
         const top = document.createElement("div");
         top.className = "flex flex-wrap items-start justify-between gap-3";
         const identity = document.createElement("div");
         identity.className = "min-w-0";
-        addText(identity, "h3", "break-words font-semibold text-slate-100", person.name);
+        appendFamilyPersonName(identity, person);
         if (person.profile) {
           addText(identity, "p", "mt-1 break-all text-xs text-slate-500", `/${person.profile.slug}`);
           if (person.profile.relationship) addText(identity, "p", "mt-1 text-xs text-slate-400", person.profile.relationship);
@@ -490,7 +545,7 @@
         top.append(actions);
         card.append(top);
 
-        if (!person.profile || depth >= 10) return card;
+        if (!person.profile || depth >= 10 || !includeRelations) return card;
         const currentPath = new Set(ancestors);
         currentPath.add(person.profile.slug);
         const spouses = relatedPeople(person.profile, "spouse");
@@ -527,15 +582,83 @@
         return card;
       }
 
+      function relationForName(relationType, names) {
+        const normalizedNames = new Set(names.map(normalizeFamilyName));
+        return familyRelations.find((relation) =>
+          relation.relation_type === relationType && normalizedNames.has(normalizeFamilyName(relation.related_name))
+        ) || null;
+      }
+
+      function linkedFamilyPerson(name, relationType, relationNames, profileSlug = "") {
+        const relation = relationType ? relationForName(relationType, relationNames) : null;
+        const profile = (profileSlug && profileBySlug(profileSlug))
+          || (relation && profileForRelation(relation))
+          || (relationNames.length === 1 && profilesByName(relationNames[0]).length === 1
+            ? profilesByName(relationNames[0])[0]
+            : null);
+        return { profile, relation, name };
+      }
+
+      function renderMiguelFamilyTree() {
+        const root = linkedFamilyPerson("Miguel Tiana", "parent", ["Miguel Gusanan Tiana", "Miguel Tiana"]);
+        const spouse = linkedFamilyPerson("Elizabeth Galaw Tiana", "parent", ["Elizabeth Galaw Tiana"]);
+        const childDefinitions = [
+          { name: "Randy Tiana", aliases: ["Randy Galaw Tiana"] },
+          { name: "Cherry", aliases: ["Cherry Galaw Tiana"], profileSlug: "cherry" },
+          { name: "Angelie", aliases: ["Angelie Galaw Tiana"] },
+          { name: "Edjay", profileSlug: "edjay" },
+          { name: "Johnfry", aliases: ["Johnfry Galaw Tiana"], profileSlug: "johnfry-galaw-tiana" }
+        ];
+        const children = childDefinitions.map((child) =>
+          linkedFamilyPerson(child.name, child.aliases ? "sibling" : "", child.aliases || [], child.profileSlug || "")
+        );
+        const card = renderFamilyPerson(root, 0, new Set(), false);
+        const spouseSection = document.createElement("div");
+        spouseSection.className = "mt-3 border-t border-slate-800 pt-3";
+        addText(spouseSection, "p", "mb-2 text-xs font-bold uppercase tracking-wider text-slate-400", "Spouse");
+        const spouseRow = document.createElement("div");
+        spouseRow.className = "flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900 px-3 py-2";
+        appendFamilyPersonName(spouseRow, spouse, "min-w-0 break-words text-sm font-semibold text-slate-200");
+        const spouseActions = document.createElement("div");
+        spouseActions.className = "flex flex-wrap items-center gap-2";
+        createAccountStatus(spouse, spouseActions);
+        spouseRow.append(spouseActions);
+        spouseSection.append(spouseRow);
+        card.append(spouseSection);
+
+        const childrenSection = document.createElement("div");
+        childrenSection.className = "mt-3 border-t border-slate-800 pt-3";
+        addText(childrenSection, "p", "mb-2 text-xs font-bold uppercase tracking-wider text-slate-400", "Children");
+        children.forEach((child) => childrenSection.append(renderFamilyPerson(child, 1, new Set())));
+        card.append(childrenSection);
+        return card;
+      }
+
       function renderFamilyTree() {
         const roots = siblingRoots();
         familyTreeCount.textContent = String(familySidebarRoots.length);
         familyTreeRootList.replaceChildren();
         familySidebarRoots.forEach((family) => {
-          const link = addText(familyTreeRootList, "a", "block min-h-10 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800", family.name);
-          link.href = family.href;
+          if (family.treeKey) {
+            const button = addText(familyTreeRootList, "button", "block min-h-10 w-full rounded-lg px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-800", family.name);
+            button.type = "button";
+            button.addEventListener("click", () => {
+              selectedFamilyView = family.treeKey;
+              renderFamilyTree();
+              document.getElementById("accounts").scrollIntoView({ behavior: "smooth", block: "start" });
+              if (window.matchMedia("(max-width: 767px)").matches) closeSidebar();
+            });
+          } else {
+            const link = addText(familyTreeRootList, "a", "block min-h-10 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800", family.name);
+            link.href = family.href;
+          }
         });
         familyTreeDetail.replaceChildren();
+        if (selectedFamilyView === "miguel-tiana") {
+          familyTreeSelected.textContent = "Miguel Tiana";
+          familyTreeDetail.append(renderMiguelFamilyTree());
+          return;
+        }
         if (!roots.length) {
           addText(familyTreeDetail, "p", "rounded-xl border border-slate-800 p-4 text-sm text-slate-400", "There are no sibling links to display yet.");
           familyTreeSelected.textContent = "";
@@ -590,7 +713,6 @@
       }
 
       async function createFamilyAccount(person, button) {
-        if (!confirm(`Create a login account for ${person.name}? A temporary password will appear once.`)) return;
         button.disabled = true;
         showStatus(`Creating a login for ${person.name}...`);
         let createdProfileName = "";
@@ -1002,6 +1124,23 @@
 
       document.getElementById("edit-close").addEventListener("click", closeEditor);
       document.getElementById("edit-cancel").addEventListener("click", closeEditor);
+      document.getElementById("family-account-create-cancel").addEventListener("click", () => {
+        pendingFamilyAccount = null;
+        familyAccountCreateDialog.close();
+      });
+      document.getElementById("family-account-create-confirm").addEventListener("click", async () => {
+        const pending = pendingFamilyAccount;
+        if (!pending) {
+          familyAccountCreateDialog.close();
+          return;
+        }
+        pendingFamilyAccount = null;
+        familyAccountCreateDialog.close();
+        await createFamilyAccount(pending.person, pending.trigger);
+      });
+      familyAccountCreateDialog.addEventListener("close", () => {
+        pendingFamilyAccount = null;
+      });
       document.getElementById("family-account-created-close").addEventListener("click", () => {
         document.getElementById("family-account-created-username").textContent = "";
         document.getElementById("family-account-created-password").textContent = "";
