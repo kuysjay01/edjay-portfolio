@@ -9,7 +9,7 @@ on:
       - "auth/**"
       - "assets/**"
       - "profiles/**"
-      - "manifest.webmanifest"
+      - "manifest.json"
       - "service-worker.js"
   workflow_dispatch:
 

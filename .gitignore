@@ -4,6 +4,8 @@ admin/
 !supabase/*.sql
 .env
 .env.*
+*.jks
+*.keystore
 *.log
 *.bak
 mobile/node_modules/

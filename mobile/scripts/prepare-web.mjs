@@ -14,7 +14,7 @@ for (const directory of ["auth", "assets", "profiles"]) {
   await cp(path.join(repositoryDir, directory), path.join(webDir, directory), { recursive: true });
 }
 
-for (const file of ["manifest.webmanifest", "service-worker.js"]) {
+for (const file of ["manifest.json", "service-worker.js"]) {
   await cp(path.join(repositoryDir, file), path.join(webDir, file));
 }
 

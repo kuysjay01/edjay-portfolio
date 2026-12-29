@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#7c3aed">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fanyawan &amp; Davi Fam">
-  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="manifest" href="../manifest.json">
   <link rel="apple-touch-icon" href="../assets/pwa-icon-192.png">
   <link rel="stylesheet" href="../assets/password-visibility.css">
   <title>Fanyawan &amp; Davi Fam | Family Account Login</title>
@@ -96,6 +96,7 @@
     .install-description { margin: 4px 0 0; color: #475569; font-size: 13px; line-height: 1.5; }
     .install-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .install-action { min-height: 40px; padding: 9px 12px; border: 0; border-radius: 8px; background: #6d28d9; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .install-release { display: inline-flex; align-items: center; text-decoration: none; }
     .install-dismiss { min-height: 40px; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font: inherit; font-size: 14px; cursor: pointer; }
     .button {
       width: 100%;
@@ -134,6 +135,7 @@
       </div>
       <div class="install-actions">
         <button id="pwa-install-button" class="install-action" type="button">Install app</button>
+        <a class="install-action install-release" href="https://github.com/kuysjay01/edjay-portfolio/releases" target="_blank" rel="noopener noreferrer">Android APK releases</a>
         <button id="pwa-install-dismiss" class="install-dismiss" type="button">Not now</button>
       </div>
     </aside>

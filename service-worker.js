@@ -11,7 +11,7 @@ const APP_SHELL_FILES = [
   "auth/profile.html",
   "auth/member-account-setup.html",
   "auth/super-admin.html",
-  "manifest.webmanifest",
+  "manifest.json",
   "assets/pwa.js",
   "assets/supabase-config.js",
   "assets/password-visibility.css",
