@@ -127,6 +127,16 @@
 </head>
 <body>
   <main class="login-wrap">
+    <aside id="pwa-install-prompt" class="install-prompt" role="region" aria-labelledby="pwa-install-title" aria-describedby="pwa-install-description" hidden>
+      <div>
+        <h2 id="pwa-install-title" class="install-title">Install Fanyawan &amp; Davi Fam</h2>
+        <p id="pwa-install-description" class="install-description">Install the app on your device for quick access.</p>
+      </div>
+      <div class="install-actions">
+        <button id="pwa-install-button" class="install-action" type="button">Install app</button>
+        <button id="pwa-install-dismiss" class="install-dismiss" type="button">Not now</button>
+      </div>
+    </aside>
     <header class="brand">
       <div class="brand-row">
         <div class="brand-mark"><img src="../assets/fanyawan-davi-fam-logo.png" alt="Fanyawan &amp; Davi Fam logo"></div>
@@ -134,16 +144,6 @@
       </div>
       <h1 class="brand-title">Family Account Login</h1>
     </header>
-    <aside id="pwa-install-prompt" class="install-prompt" role="region" aria-labelledby="pwa-install-title" aria-describedby="pwa-install-description" hidden>
-      <div>
-        <h2 id="pwa-install-title" class="install-title">Install the family app</h2>
-        <p id="pwa-install-description" class="install-description">Add it to your device for quick access. Your existing login and family features stay the same.</p>
-      </div>
-      <div class="install-actions">
-        <button id="pwa-install-button" class="install-action" type="button">Install app</button>
-        <button id="pwa-install-dismiss" class="install-dismiss" type="button">Not now</button>
-      </div>
-    </aside>
     <form id="login-form" class="login-card">
       <div class="field floating-field">
         <input id="username" name="username" autocomplete="username" required placeholder=" ">

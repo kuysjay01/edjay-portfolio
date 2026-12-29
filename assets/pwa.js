@@ -169,7 +169,6 @@
   const installButton = document.getElementById("pwa-install-button");
   const dismissButton = document.getElementById("pwa-install-dismiss");
   const description = document.getElementById("pwa-install-description");
-  const dismissedKey = "family-app-install-dismissed-until";
   let deferredInstallPrompt = null;
 
   function isInstalled() {
@@ -180,7 +179,7 @@
     const userAgent = navigator.userAgent;
     const isIOS = /iphone|ipad|ipod/i.test(userAgent)
       || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (isIOS) return "On iPhone or iPad, open the browser’s Share menu and choose Add to Home Screen.";
+    if (isIOS) return "On iPhone or iPad, open this page in Safari, tap Share, choose Add to Home Screen, then tap Add.";
     if (/android/i.test(userAgent)) return "In Chrome or Edge, open the ⋮ menu and choose Install app or Add to Home screen.";
     if (/Macintosh/i.test(userAgent) && /Safari/i.test(userAgent) && !/Chrome|Chromium|CriOS/i.test(userAgent)) {
       return "In Safari, choose File > Add to Dock. In Chrome or Edge, choose Install app from the address bar or browser menu.";
@@ -189,18 +188,17 @@
   }
 
   function showInstallPrompt() {
-    if (isInstalled() || Number(localStorage.getItem(dismissedKey)) > Date.now()) return;
+    if (isInstalled()) return;
     installPrompt.hidden = false;
-    installButton.hidden = !deferredInstallPrompt;
+    installButton.hidden = false;
     installButton.textContent = "Install app";
     description.textContent = deferredInstallPrompt
       ? "Install for quick access. Your existing login and family features stay the same."
-      : manualInstructions();
+      : "Tap Install app for the installation steps available on this device.";
   }
 
   function dismissInstallPrompt() {
     installPrompt.hidden = true;
-    localStorage.setItem(dismissedKey, String(Date.now() + 7 * 24 * 60 * 60 * 1000));
   }
 
   window.addEventListener("beforeinstallprompt", (event) => {
@@ -208,6 +206,7 @@
     deferredInstallPrompt = event;
     if (!installPrompt.hidden) {
       installButton.hidden = false;
+      installButton.textContent = "Install app";
       description.textContent = "Install for quick access. Your existing login and family features stay the same.";
     }
   });
@@ -219,7 +218,6 @@
 
   installButton.addEventListener("click", async () => {
     if (!deferredInstallPrompt) {
-      installButton.hidden = true;
       description.textContent = manualInstructions();
       return;
     }
@@ -230,13 +228,9 @@
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
       if (choice.outcome === "accepted") dismissInstallPrompt();
-      else {
-        installButton.hidden = true;
-        description.textContent = manualInstructions();
-      }
+      else description.textContent = manualInstructions();
     } catch (error) {
       console.error("Family app installation prompt failed:", error);
-      installButton.hidden = true;
       description.textContent = manualInstructions();
     } finally {
       installButton.disabled = false;
