@@ -123,7 +123,7 @@
         <div>
           <p class="text-sm font-bold uppercase tracking-[.18em] text-cyan-400">Family accounts</p>
           <h2 class="mt-1 font-serif text-2xl">Manage accounts</h2>
-          <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Edit member profile details, temporarily disable access, or restore an account. Account removal is reversible; sign-in credentials remain managed by Supabase.</p>
+          <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Edit member details, disable or restore access, or issue a temporary password reset for an active account.</p>
         </div>
         <p id="account-counts" class="text-sm text-slate-300" aria-live="polite"></p>
       </div>
@@ -186,6 +186,7 @@
           <option value="family_account_created">Family accounts created</option>
           <option value="family_account_approval_requested">First-access approval requests</option>
           <option value="family_account_approved">Family accounts approved</option>
+          <option value="family_account_password_reset">Password resets</option>
         </select>
       </div>
       <div id="activity-list" class="mt-4 grid gap-3" aria-live="polite"></div>
@@ -223,14 +224,14 @@
   </div>
   <dialog id="family-account-created-dialog" class="w-[min(94vw,34rem)] rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/80" aria-labelledby="family-account-created-title">
     <div class="p-5 sm:p-6">
-      <p class="text-xs font-bold uppercase tracking-[.16em] text-cyan-400">Family login created</p>
+      <p id="family-account-created-label" class="text-xs font-bold uppercase tracking-[.16em] text-cyan-400">Family login created</p>
       <h2 id="family-account-created-title" class="mt-1 font-serif text-2xl">Share the login privately</h2>
       <p id="family-account-created-name" class="mt-2 text-sm text-slate-300"></p>
       <dl class="mt-5 grid gap-3 rounded-xl border border-slate-700 bg-slate-950 p-4">
         <div><dt class="text-xs font-semibold text-slate-400">Family username</dt><dd id="family-account-created-username" class="mt-1 break-words font-semibold"></dd></div>
         <div><dt class="text-xs font-semibold text-slate-400">Temporary password</dt><dd id="family-account-created-password" class="mt-1 break-all font-mono"></dd></div>
       </dl>
-      <p class="mt-3 text-xs leading-5 text-amber-200">They must change this password at first sign-in and wait for Super Admin approval. This temporary password is shown only once.</p>
+      <p id="family-account-created-notice" class="mt-3 text-xs leading-5 text-amber-200">They must change this password at first sign-in and wait for Super Admin approval. This temporary password is shown only once.</p>
       <div class="mt-5 flex flex-wrap justify-end gap-2">
         <button id="family-account-created-copy" type="button" class="min-h-11 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold">Copy login details</button>
         <button id="family-account-created-close" type="button" class="min-h-11 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950">Done</button>
@@ -246,6 +247,18 @@
       <div class="mt-5 flex flex-wrap justify-end gap-2">
         <button id="family-account-create-cancel" type="button" class="min-h-11 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold">Cancel</button>
         <button id="family-account-create-confirm" type="button" class="min-h-11 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950">Create Login Account</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="family-account-reset-dialog" class="w-[min(94vw,34rem)] rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/80" aria-labelledby="family-account-reset-title">
+    <div class="p-5 sm:p-6">
+      <p class="text-xs font-bold uppercase tracking-[.16em] text-cyan-400">Family account</p>
+      <h2 id="family-account-reset-title" class="mt-1 font-serif text-2xl">Reset this password?</h2>
+      <p id="family-account-reset-name" class="mt-2 text-sm text-slate-300"></p>
+      <p class="mt-3 text-xs leading-5 text-amber-200">A new temporary password will be created. The member must change it at next sign-in, then wait for Super Admin approval before accessing the family account.</p>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <button id="family-account-reset-cancel" type="button" class="min-h-11 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold">Cancel</button>
+        <button id="family-account-reset-confirm" type="button" class="min-h-11 rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">Reset password</button>
       </div>
     </div>
   </dialog>
@@ -299,9 +312,11 @@
       const familyTreeDetail = document.getElementById("family-tree-detail");
       const familyTreeSelected = document.getElementById("family-tree-selected");
       const familyAccountCreateDialog = document.getElementById("family-account-create-dialog");
+      const familyAccountResetDialog = document.getElementById("family-account-reset-dialog");
       const familyRelativeDialog = document.getElementById("family-relative-dialog");
       const familyRelativeForm = document.getElementById("family-relative-form");
       let pendingFamilyAccount = null;
+      let pendingPasswordReset = null;
       let pendingFamilyRelative = null;
       const familySidebarRoots = [
         { name: "Atam David", profileSlug: "atam-david" },
@@ -463,6 +478,14 @@
         document.getElementById("family-account-create-confirm").hidden = !canCreate;
         document.getElementById("family-account-create-cancel").textContent = canCreate ? "Cancel" : "Close";
         familyAccountCreateDialog.showModal();
+      }
+
+      function openFamilyPasswordResetDialog(account, trigger) {
+        pendingPasswordReset = { account, trigger };
+        document.getElementById("family-account-reset-name").textContent = `Create a new temporary password for ${account.full_name}?`;
+        document.getElementById("family-account-reset-confirm").disabled = false;
+        document.getElementById("family-account-reset-confirm").textContent = "Reset password";
+        familyAccountResetDialog.showModal();
       }
 
       function openFamilyRelativeDialog(person) {
@@ -834,7 +857,10 @@
           }
           const result = await callFamilyAccountFunction(body);
           createdProfileName = result.profile_name;
+          document.getElementById("family-account-created-label").textContent = "Family login created";
+          document.getElementById("family-account-created-title").textContent = "Share the login privately";
           document.getElementById("family-account-created-copy").textContent = "Copy login details";
+          document.getElementById("family-account-created-notice").textContent = "They must change this password at first sign-in and wait for Super Admin approval. This temporary password is shown only once.";
           document.getElementById("family-account-created-name").textContent = result.profile_name;
           document.getElementById("family-account-created-username").textContent = result.login_username;
           document.getElementById("family-account-created-password").textContent = result.temporary_password;
@@ -851,6 +877,42 @@
           showStatus(createdProfileName
             ? `A login was created for ${createdProfileName}, but the result could not be fully displayed. Check the family account list before retrying.`
             : error.message || `Could not create a login for ${person.name}.`, true);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function resetFamilyPassword(account, button) {
+        button.disabled = true;
+        showStatus(`Resetting the password for ${account.full_name}...`);
+        try {
+          const result = await callFamilyAccountFunction({
+            action: "reset_password",
+            target_slug: account.slug
+          });
+          document.getElementById("family-account-created-label").textContent = "Password reset";
+          document.getElementById("family-account-created-title").textContent = "Share the temporary password";
+          document.getElementById("family-account-created-copy").textContent = "Copy login details";
+          document.getElementById("family-account-created-name").textContent = result.profile_name;
+          document.getElementById("family-account-created-username").textContent = result.login_username;
+          document.getElementById("family-account-created-password").textContent = result.temporary_password;
+          document.getElementById("family-account-created-notice").textContent = result.audit_warning
+            || "They must change this password at next sign-in and wait for Super Admin approval. This temporary password is shown only once.";
+          familyAccountCreatedDialog.showModal();
+          try {
+            await Promise.all([loadFamilyInvites(), loadActivity(true)]);
+          } catch (refreshError) {
+            console.error("Family account password was reset but the Super Admin view could not refresh:", refreshError);
+            showStatus(`The password was reset for ${result.profile_name}, but the account lists could not refresh. Reload the page to verify.`, true);
+            return;
+          }
+          if (result.audit_warning) {
+            showStatus(result.audit_warning, true);
+          } else {
+            showStatus(`${result.profile_name}'s password was reset. Share the temporary password privately.`);
+          }
+        } catch (error) {
+          showStatus(error.message || `Could not reset ${account.full_name}'s password.`, true);
         } finally {
           button.disabled = false;
         }
@@ -910,6 +972,11 @@
           const editButton = addText(actions, "button", "min-h-11 rounded-lg border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/10", "Edit details");
           editButton.type = "button";
           editButton.addEventListener("click", () => openEditor(account));
+          if (account.account_status === "active" && account.auth_user_id) {
+            const resetButton = addText(actions, "button", "min-h-11 rounded-lg border border-amber-500/40 px-3 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-500/10", "Reset password");
+            resetButton.type = "button";
+            resetButton.addEventListener("click", () => openFamilyPasswordResetDialog(account, resetButton));
+          }
           const stateButton = addText(actions, "button", `min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold ${account.account_status === "active" ? "border-amber-500/40 text-amber-200 hover:bg-amber-500/10" : "border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10"}`, account.account_status === "active" ? "Disable account" : "Recover account");
           stateButton.type = "button";
           stateButton.addEventListener("click", () => changeAccountStatus(account));
@@ -1105,7 +1172,8 @@
           family_relation_updated: "Family relation updated",
           family_account_created: "Family login account created",
           family_account_approval_requested: "Relative requested first-access approval",
-          family_account_approved: "Family account access approved"
+          family_account_approved: "Family account access approved",
+          family_account_password_reset: "Family account password reset"
         };
         return labels[action] || action;
       }
@@ -1255,6 +1323,28 @@
       });
       familyAccountCreateDialog.addEventListener("close", () => {
         pendingFamilyAccount = null;
+      });
+      document.getElementById("family-account-reset-cancel").addEventListener("click", () => {
+        pendingPasswordReset = null;
+        familyAccountResetDialog.close();
+      });
+      document.getElementById("family-account-reset-confirm").addEventListener("click", async (event) => {
+        const pending = pendingPasswordReset;
+        const confirmButton = event.currentTarget;
+        if (!pending) {
+          familyAccountResetDialog.close();
+          return;
+        }
+        pendingPasswordReset = null;
+        familyAccountResetDialog.close();
+        confirmButton.disabled = true;
+        confirmButton.textContent = "Resetting…";
+        await resetFamilyPassword(pending.account, pending.trigger);
+        confirmButton.disabled = false;
+        confirmButton.textContent = "Reset password";
+      });
+      familyAccountResetDialog.addEventListener("close", () => {
+        pendingPasswordReset = null;
       });
       document.getElementById("family-account-created-close").addEventListener("click", () => {
         document.getElementById("family-account-created-username").textContent = "";

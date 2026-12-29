@@ -754,6 +754,125 @@ async function handleCreate(admin: SupabaseClient, user: User, creator: FamilyPr
   };
 }
 
+async function handlePasswordReset(
+  admin: SupabaseClient,
+  user: User,
+  creator: FamilyProfile,
+  body: Record<string, unknown>
+) {
+  if (creator.role !== "super_admin") {
+    throw new RequestError("Only a Super Admin can reset a family member's password.", 403);
+  }
+  const targetSlug = typeof body.target_slug === "string" ? body.target_slug.trim() : "";
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(targetSlug)) {
+    throw new RequestError("Choose a valid family member.", 400);
+  }
+
+  const { data: target, error: targetError } = await admin
+    .from("family_profiles")
+    .select("slug,full_name,role,account_status,auth_user_id")
+    .eq("slug", targetSlug)
+    .maybeSingle();
+  if (targetError) throw new Error("Could not load the selected family profile.");
+  if (!target || target.role !== "member") {
+    throw new RequestError("The selected family profile was not found.", 404);
+  }
+  if (target.account_status !== "active") {
+    throw new RequestError("Recover this family account before resetting its password.", 409);
+  }
+  if (!target.auth_user_id) {
+    throw new RequestError("This family profile does not have a login account.", 409);
+  }
+
+  const { data: invite, error: inviteError } = await admin
+    .from("family_account_invites")
+    .select("id,recipient_auth_user_id,status,must_change_password,first_login_at,approved_at")
+    .eq("profile_slug", target.slug)
+    .maybeSingle();
+  if (inviteError) throw new Error("Could not verify the family account setup.");
+  if (invite && invite.recipient_auth_user_id !== target.auth_user_id) {
+    throw new RequestError("The family login link needs Super Admin review before its password can be reset.", 409);
+  }
+
+  const temporaryPassword = createTemporaryPassword();
+  let inviteId = invite?.id;
+  if (invite) {
+    const { data: updatedInvite, error: updateError } = await admin
+      .from("family_account_invites")
+      .update({
+        status: "awaiting_first_login",
+        must_change_password: true,
+        first_login_at: null,
+        approved_at: null
+      })
+      .eq("id", invite.id)
+      .eq("recipient_auth_user_id", target.auth_user_id)
+      .select("id")
+      .maybeSingle();
+    if (updateError) throw new Error("Could not prepare the account for a password reset.");
+    if (!updatedInvite) throw new RequestError("The family account changed. Refresh and try again.", 409);
+  } else {
+    const { data: createdInvite, error: createInviteError } = await admin
+      .from("family_account_invites")
+      .insert({
+        profile_slug: target.slug,
+        creator_profile_slug: creator.slug,
+        recipient_auth_user_id: target.auth_user_id
+      })
+      .select("id")
+      .maybeSingle();
+    if (createInviteError) {
+      if (createInviteError.code === "23505") {
+        throw new RequestError("The family account changed. Refresh and try again.", 409);
+      }
+      throw new Error("Could not prepare the account for a password reset.");
+    }
+    if (!createdInvite) throw new Error("Could not prepare the account for a password reset.");
+    inviteId = createdInvite.id;
+  }
+
+  const { error: passwordError } = await admin.auth.admin.updateUserById(target.auth_user_id, {
+    password: temporaryPassword
+  });
+  if (passwordError) {
+    const rollback = invite
+      ? await admin
+        .from("family_account_invites")
+        .update({
+          status: invite.status,
+          must_change_password: invite.must_change_password,
+          first_login_at: invite.first_login_at,
+          approved_at: invite.approved_at
+        })
+        .eq("id", invite.id)
+      : await admin
+        .from("family_account_invites")
+        .delete()
+        .eq("id", inviteId);
+    if (rollback.error) {
+      console.error("Could not restore the family account after a failed password reset:", rollback.error);
+      throw new Error("Password reset failed and the account setup needs Super Admin attention.");
+    }
+    throw new RequestError("Could not reset the family account password.", 400);
+  }
+
+  let auditWarning: string | null = null;
+  try {
+    await logActivity(admin, user.id, creator.slug, target.slug, "family_account_password_reset");
+  } catch (error) {
+    console.error("Family account password reset succeeded but its audit event could not be recorded:", error);
+    auditWarning = "The password was reset, but the audit trail could not record the change.";
+  }
+
+  return {
+    profile_slug: target.slug,
+    profile_name: target.full_name,
+    login_username: target.full_name,
+    temporary_password: temporaryPassword,
+    audit_warning: auditWarning
+  };
+}
+
 async function handleCompletePasswordSetup(admin: SupabaseClient, user: User, body: Record<string, unknown>) {
   const newPassword = typeof body.new_password === "string" ? body.new_password : "";
   if (newPassword.length < 12 || newPassword.length > 128) {
@@ -910,6 +1029,9 @@ Deno.serve(async (request: Request) => {
     const creator = await getFamilyProfile(admin, authData.user.id);
     if (action === "create") {
       return respond(201, await handleCreate(admin, authData.user, creator, body));
+    }
+    if (action === "reset_password") {
+      return respond(200, await handlePasswordReset(admin, authData.user, creator, body));
     }
     if (action === "approve") {
       return respond(200, await handleApprove(admin, authData.user, creator, body));
