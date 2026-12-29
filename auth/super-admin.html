@@ -67,10 +67,10 @@
   <button id="admin-sidebar-backdrop" type="button" class="fixed inset-0 z-30 hidden bg-slate-950/70 opacity-0 backdrop-blur-sm md:hidden" aria-label="Close admin menu" aria-hidden="true" tabindex="-1"></button>
   <aside id="admin-sidebar" class="fixed bottom-0 left-0 top-[73px] z-40 hidden w-72 overflow-y-auto border-r border-slate-800 bg-slate-900 p-5 shadow-xl" aria-label="Super Admin menu" aria-hidden="true">
     <nav aria-label="Account management navigation" class="flex flex-col gap-1">
-      <a href="#accounts" class="block min-h-11 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Family members</a>
+      <a href="#accounts" class="block min-h-11 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Families</a>
       <div class="my-2 border-t border-slate-700 pt-3">
-        <p class="px-3 text-xs font-bold uppercase tracking-widest text-slate-500">Family members <span id="family-tree-count" class="text-cyan-300">0</span></p>
-        <div id="family-tree-roots" class="mt-2 grid gap-1" aria-label="Family member list">
+        <p class="px-3 text-xs font-bold uppercase tracking-widest text-slate-500">Families <span id="family-tree-count" class="text-cyan-300">0</span></p>
+        <div id="family-tree-roots" class="mt-2 grid gap-1" aria-label="Families and their members">
           <p class="px-3 py-2 text-xs text-slate-500">Loading family members…</p>
         </div>
       </div>
@@ -517,6 +517,46 @@
         return card;
       }
 
+      function appendSidebarFamilyDetails(parent, person, ancestors = new Set(), depth = 0) {
+        if (!person.profile || depth >= 10) return false;
+        const currentPath = new Set(ancestors);
+        currentPath.add(person.profile.slug);
+        const spouses = relatedPeople(person.profile, "spouse");
+        const children = relatedPeople(person.profile, "child")
+          .filter((child) => !child.profile || !currentPath.has(child.profile.slug));
+        if (!spouses.length && !children.length) return false;
+
+        if (spouses.length) {
+          const spouseSection = document.createElement("div");
+          spouseSection.className = "mt-2";
+          addText(spouseSection, "p", "text-[10px] font-bold uppercase tracking-wider text-slate-500",
+            spouses.length > 1 ? "Spouses" : "Spouse");
+          const spouseList = document.createElement("ul");
+          spouseList.className = "mt-1 grid gap-1";
+          spouses.forEach((spouse) => addText(spouseList, "li", "break-words text-xs text-slate-300", spouse.name));
+          spouseSection.append(spouseList);
+          parent.append(spouseSection);
+        }
+
+        if (children.length) {
+          const childrenSection = document.createElement("div");
+          childrenSection.className = "mt-2";
+          addText(childrenSection, "p", "text-[10px] font-bold uppercase tracking-wider text-slate-500", "Children");
+          const childrenList = document.createElement("ul");
+          childrenList.className = "mt-1 grid gap-1 border-l border-slate-700 pl-3";
+          children.forEach((child) => {
+            const childItem = document.createElement("li");
+            childItem.className = "break-words text-xs text-slate-300";
+            addText(childItem, "span", "", child.name);
+            appendSidebarFamilyDetails(childItem, child, currentPath, depth + 1);
+            childrenList.append(childItem);
+          });
+          childrenSection.append(childrenList);
+          parent.append(childrenSection);
+        }
+        return true;
+      }
+
       function renderFamilyTree() {
         const roots = siblingRoots();
         familyTreeCount.textContent = String(roots.length);
@@ -531,15 +571,32 @@
         if (!roots.some((root) => root.key === selectedFamilyRoot)) selectedFamilyRoot = roots[0].key;
 
         roots.forEach((root) => {
-          const button = addText(familyTreeRootList, "button", `min-h-10 w-full truncate rounded-lg px-3 py-2 text-left text-sm ${root.key === selectedFamilyRoot ? "bg-cyan-500/15 font-semibold text-cyan-200" : "text-slate-300 hover:bg-slate-800"}`, root.name);
-          button.type = "button";
-          button.setAttribute("aria-pressed", String(root.key === selectedFamilyRoot));
-          button.addEventListener("click", () => {
+          const group = document.createElement("details");
+          group.className = "rounded-lg";
+          group.dataset.familyRoot = root.key;
+          group.open = root.key === selectedFamilyRoot;
+          const summary = addText(group, "summary", `min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm ${root.key === selectedFamilyRoot ? "bg-cyan-500/15 font-semibold text-cyan-200" : "text-slate-300 hover:bg-slate-800"}`, root.name);
+          summary.setAttribute("aria-current", String(root.key === selectedFamilyRoot));
+          summary.addEventListener("click", () => {
             selectedFamilyRoot = root.key;
-            renderFamilyTree();
-            if (window.matchMedia("(max-width: 767px)").matches) closeSidebar();
-            document.getElementById("accounts").scrollIntoView({ behavior: "smooth", block: "start" });
+            familyTreeSelected.textContent = root.name;
+            familyTreeDetail.replaceChildren(renderFamilyPerson(root, 0, new Set()));
+            familyTreeRootList.querySelectorAll("summary").forEach((item) => {
+              const isSelected = item.parentElement.dataset.familyRoot === root.key;
+              item.classList.toggle("bg-cyan-500/15", isSelected);
+              item.classList.toggle("font-semibold", isSelected);
+              item.classList.toggle("text-cyan-200", isSelected);
+              item.classList.toggle("text-slate-300", !isSelected);
+              item.setAttribute("aria-current", String(isSelected));
+            });
           });
+          const members = document.createElement("div");
+          members.className = "mx-3 mb-2 border-l border-slate-700 py-1 pl-3";
+          if (!appendSidebarFamilyDetails(members, root)) {
+            addText(members, "p", "text-xs text-slate-500", "No linked spouse or children yet.");
+          }
+          group.append(members);
+          familyTreeRootList.append(group);
         });
 
         const selected = roots.find((root) => root.key === selectedFamilyRoot);
