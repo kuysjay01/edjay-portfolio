@@ -7,6 +7,16 @@ const accessToken = accountSession?.getAccessToken();
 const refreshToken = accountSession?.getRefreshToken();
 const statusBox = document.getElementById("app-status");
 const mediaBucket = "family-social-media";
+const familyRootBranches = [
+  { slug: "atam-david", full_name: "Atam David" },
+  { slug: "enang-tiana-lasib", full_name: "Enang Tiana Lasib" },
+  { slug: "lamfana-tiana-tok", full_name: "Lamfana Tiana Tok" },
+  { slug: "gusting-tiana", full_name: "Gusting Tiana" },
+  { slug: "gumising-tiana", full_name: "Gumising Tiana" },
+  { slug: "fening-tiana-lawian", full_name: "Fening Tiana Lawian" },
+  { slug: "miguel-tiana", full_name: "Miguel Tiana" },
+  { slug: "lita-tiana-tubong", full_name: "Lita Tiana Tubong" }
+];
 const mediaLimits = {
   image: 5 * 1024 * 1024,
   video: 15 * 1024 * 1024
@@ -26,6 +36,7 @@ const client = config && createClient(config.url, config.publishableKey, {
 const state = {
   profile: null,
   profiles: [],
+  friendships: [],
   branchRootSlug: "",
   branchTreeProfiles: [],
   branchTreeRelations: [],
@@ -235,6 +246,7 @@ function setView(view) {
     button.classList.toggle("font-bold", active);
   });
   if (view === "messages" || view === "groups") loadConversations().catch((error) => showStatus(getError(error, "Could not load conversations."), true));
+  if (view === "friends" && state.profile) loadFriendships().catch((error) => showStatus(getError(error, "Could not load friends."), true));
   if (view === "notifications") loadNotifications().catch((error) => showStatus(getError(error, "Could not load notifications."), true));
   if (view === "live") loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not load live sessions."), true));
 }
@@ -467,7 +479,7 @@ function renderMessengerActiveStrip() {
   } else {
     createNoteButton?.classList.remove("pt-7");
   }
-  state.profiles.filter((profile) => profile.slug !== slug).slice(0, 8).forEach((profile) => {
+  state.profiles.filter((profile) => profile.slug !== slug).forEach((profile) => {
     const story = state.storyBySlug.get(profile.slug);
     const note = state.notesBySlug.get(profile.slug);
     const item = makeElement("button", "flex w-16 shrink-0 flex-col items-center gap-1", "");
@@ -536,113 +548,305 @@ async function loadProfiles() {
   renderPresence();
 }
 
+function getFriendship(profileSlug) {
+  return state.friendships.find((friendship) =>
+    (friendship.profile_a_slug === slug && friendship.profile_b_slug === profileSlug)
+    || (friendship.profile_b_slug === slug && friendship.profile_a_slug === profileSlug)
+  );
+}
+
+function otherFriendSlug(friendship) {
+  return friendship.profile_a_slug === slug ? friendship.profile_b_slug : friendship.profile_a_slug;
+}
+
+function makeFriendActionButton(text, handler, className = "min-h-10 rounded-full border border-cyan-700/30 px-3 text-xs font-bold text-cyan-900 hover:bg-cyan-50") {
+  const button = makeElement("button", className, text);
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await handler();
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+async function updateFriendship(profileSlug, action) {
+  const pair = [slug, profileSlug].sort();
+  const match = getFriendship(profileSlug);
+  let response;
+  if (action === "request") {
+    response = await client.from("family_friendships").insert({
+      profile_a_slug: pair[0],
+      profile_b_slug: pair[1],
+      requested_by_slug: slug,
+      status: "pending"
+    });
+  } else if (action === "accept") {
+    response = await client.from("family_friendships")
+      .update({ status: "accepted" })
+      .eq("profile_a_slug", pair[0])
+      .eq("profile_b_slug", pair[1])
+      .eq("status", "pending")
+      .select();
+    if (!response.error && !response.data?.length) throw new Error("That friend request is no longer available.");
+  } else {
+    if (!match) return;
+    if (action === "remove" && !window.confirm(`Remove ${getProfile(profileSlug).full_name} from your friends?`)) return;
+    response = await client.from("family_friendships")
+      .delete()
+      .eq("profile_a_slug", pair[0])
+      .eq("profile_b_slug", pair[1])
+      .select();
+    if (!response.error && !response.data?.length) throw new Error("That friend request or friendship is no longer available.");
+  }
+  if (response.error) throw response.error;
+  await loadFriendships();
+  showStatus(action === "request"
+    ? "Friend request sent."
+    : action === "accept"
+      ? "Friend request accepted. You can now see each other's posts."
+      : action === "remove" ? "Friend removed." : "Friend request removed.");
+}
+
+function renderFriendActions(profile, compact = false) {
+  const actions = makeElement("div", "flex flex-wrap items-center gap-2");
+  const friendship = getFriendship(profile.slug);
+  if (!friendship) {
+    actions.append(makeFriendActionButton("Add friend", () =>
+      updateFriendship(profile.slug, "request").catch((error) =>
+        showStatus(getError(error, "Could not send friend request."), true)
+      )));
+    return actions;
+  }
+
+  if (friendship.status === "accepted") {
+    actions.append(makeElement("span", "rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800", "Friends"));
+    return actions;
+  }
+
+  if (friendship.requested_by_slug === slug) {
+    actions.append(makeElement("span", "rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600", "Request sent"));
+    actions.append(makeFriendActionButton("Cancel", () =>
+      updateFriendship(profile.slug, "cancel").catch((error) =>
+        showStatus(getError(error, "Could not cancel friend request."), true)
+      ), "min-h-10 rounded-full px-3 text-xs font-bold text-slate-500 hover:bg-slate-100"));
+    return actions;
+  }
+
+  actions.append(makeFriendActionButton("Accept", () =>
+    updateFriendship(profile.slug, "accept").catch((error) =>
+      showStatus(getError(error, "Could not accept friend request."), true)
+    ), "min-h-10 rounded-full bg-cyan-800 px-3 text-xs font-bold text-white hover:bg-cyan-900"));
+  actions.append(makeFriendActionButton(compact ? "Decline" : "Delete request", () =>
+    updateFriendship(profile.slug, "decline").catch((error) =>
+      showStatus(getError(error, "Could not remove friend request."), true)
+    ), "min-h-10 rounded-full px-3 text-xs font-bold text-slate-500 hover:bg-slate-100"));
+  return actions;
+}
+
+function renderFriendDirectoryRow(profile, friendship, context) {
+  const row = makeElement("article", "flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3");
+  row.append(makeAvatar(profile, "h-11 w-11"));
+  const copy = makeElement("div", "min-w-0 flex-1");
+  copy.append(makeElement("p", "truncate text-sm font-bold", profile.full_name));
+  if (friendship?.status === "pending") {
+    copy.append(makeElement("p", "text-xs text-slate-500", friendship.requested_by_slug === slug ? "Friend request sent" : "Wants to be your friend"));
+  } else if (friendship?.status === "accepted") {
+    copy.append(makeElement("p", "text-xs text-emerald-700", "Friend"));
+  } else {
+    copy.append(makeElement("p", "text-xs text-slate-500", state.onlineSlugs.has(profile.slug) ? "Active now" : "Family member"));
+  }
+  row.append(copy);
+  if (context === "friend") {
+    row.append(makeFriendActionButton("Message", () =>
+      openDirectConversation(profile.slug).catch((error) =>
+        showStatus(getError(error, "Could not open private chat."), true)
+      ), "min-h-10 rounded-full bg-cyan-800 px-3 text-xs font-bold text-white hover:bg-cyan-900"));
+    row.append(makeFriendActionButton("Remove", () =>
+      updateFriendship(profile.slug, "remove").catch((error) =>
+        showStatus(getError(error, "Could not remove friend."), true)
+      ), "min-h-10 rounded-full px-3 text-xs font-bold text-red-700 hover:bg-red-50"));
+  } else if (context === "request") {
+    row.append(renderFriendActions(profile, true));
+  } else {
+    row.append(makeFriendActionButton("Message", () =>
+      openDirectConversation(profile.slug).catch((error) =>
+        showStatus(getError(error, "Could not open private chat."), true)
+      ), "min-h-10 rounded-full border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"));
+    row.append(renderFriendActions(profile));
+  }
+  return row;
+}
+
+function renderFriends() {
+  const requestList = document.getElementById("friend-requests-list");
+  const requestEmpty = document.getElementById("friend-requests-empty");
+  const friendsList = document.getElementById("friends-list");
+  const friendsEmpty = document.getElementById("friends-empty");
+  const directoryList = document.getElementById("friend-directory-list");
+  const directoryEmpty = document.getElementById("friend-directory-empty");
+  if (!requestList || !friendsList || !directoryList) return;
+
+  requestList.replaceChildren();
+  friendsList.replaceChildren();
+  directoryList.replaceChildren();
+  const incoming = state.friendships.filter((friendship) =>
+    friendship.status === "pending" && friendship.requested_by_slug !== slug
+  );
+  const accepted = state.friendships.filter((friendship) => friendship.status === "accepted");
+  incoming.forEach((friendship) => {
+    const profile = getProfile(otherFriendSlug(friendship));
+    requestList.append(renderFriendDirectoryRow(profile, friendship, "request"));
+  });
+  accepted.forEach((friendship) => {
+    const profile = getProfile(otherFriendSlug(friendship));
+    friendsList.append(renderFriendDirectoryRow(profile, friendship, "friend"));
+  });
+  requestEmpty.classList.toggle("hidden", incoming.length > 0);
+  friendsEmpty.classList.toggle("hidden", accepted.length > 0);
+
+  const search = (document.getElementById("friend-search")?.value || "").trim().toLowerCase();
+  const candidates = state.profiles
+    .filter((profile) => profile.slug !== slug)
+    .filter((profile) => `${profile.full_name} ${profile.nickname || ""}`.toLowerCase().includes(search));
+  candidates.forEach((profile) => directoryList.append(
+    renderFriendDirectoryRow(profile, getFriendship(profile.slug), "directory")
+  ));
+  directoryEmpty.classList.toggle("hidden", candidates.length > 0);
+}
+
+async function loadFriendships() {
+  const { data, error } = await client
+    .from("family_friendships")
+    .select("profile_a_slug,profile_b_slug,requested_by_slug,status,created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  state.friendships = data || [];
+  renderFriends();
+}
+
 function renderFamilyBranchTree() {
   const list = document.getElementById("family-tree-list");
-  const empty = document.getElementById("family-tree-empty");
   const title = document.getElementById("family-branch-title");
   const profiles = state.branchTreeProfiles;
   const profilesBySlug = new Map(profiles.map((profile) => [profile.slug, profile]));
-  const generationBySlug = new Map([[state.branchRootSlug, 0]]);
+  title.textContent = "All eight family branches";
+  list.replaceChildren();
 
-  for (let pass = 0; pass < profiles.length; pass += 1) {
-    let changed = false;
-    state.branchTreeRelations.forEach((relation) => {
-      if (!relation.related_slug || relation.relation_type === "sibling") return;
-      if (relation.relation_type === "child" && generationBySlug.has(relation.profile_slug)) {
-        const generation = generationBySlug.get(relation.profile_slug) + 1;
-        if (!generationBySlug.has(relation.related_slug) || generationBySlug.get(relation.related_slug) > generation) {
-          generationBySlug.set(relation.related_slug, generation);
-          changed = true;
-        }
-      } else if (relation.relation_type === "parent" && generationBySlug.has(relation.related_slug)) {
-        const generation = generationBySlug.get(relation.related_slug) + 1;
-        if (!generationBySlug.has(relation.profile_slug) || generationBySlug.get(relation.profile_slug) > generation) {
-          generationBySlug.set(relation.profile_slug, generation);
-          changed = true;
-        }
-      } else if (relation.relation_type === "spouse") {
-        const spouseOwner = generationBySlug.has(relation.profile_slug)
-          ? relation.profile_slug
-          : generationBySlug.has(relation.related_slug) ? relation.related_slug : "";
-        const spouseSlug = spouseOwner === relation.profile_slug ? relation.related_slug : relation.profile_slug;
-        if (spouseOwner && !generationBySlug.has(spouseSlug)) {
-          const generation = generationBySlug.get(spouseOwner);
-          generationBySlug.set(spouseSlug, generation);
-          changed = true;
-        } else if (spouseOwner && generationBySlug.has(spouseSlug)) {
-          const generation = generationBySlug.get(spouseOwner);
-          if (generationBySlug.get(spouseSlug) > generation) {
-            generationBySlug.set(spouseSlug, generation);
+  familyRootBranches.forEach((root) => {
+    const branchProfiles = profiles.filter((profile) => profile.family_root_slug === root.slug);
+    const branchRelations = state.branchTreeRelations.filter((relation) =>
+      profilesBySlug.get(relation.profile_slug)?.family_root_slug === root.slug
+    );
+    const generationBySlug = new Map([[root.slug, 0]]);
+
+    for (let pass = 0; pass < branchProfiles.length; pass += 1) {
+      let changed = false;
+      branchRelations.forEach((relation) => {
+        if (!relation.related_slug || relation.relation_type === "sibling") return;
+        if (relation.relation_type === "child" && generationBySlug.has(relation.profile_slug)) {
+          const generation = generationBySlug.get(relation.profile_slug) + 1;
+          if (!generationBySlug.has(relation.related_slug) || generationBySlug.get(relation.related_slug) > generation) {
+            generationBySlug.set(relation.related_slug, generation);
+            changed = true;
+          }
+        } else if (relation.relation_type === "parent" && generationBySlug.has(relation.related_slug)) {
+          const generation = generationBySlug.get(relation.related_slug) + 1;
+          if (!generationBySlug.has(relation.profile_slug) || generationBySlug.get(relation.profile_slug) > generation) {
+            generationBySlug.set(relation.profile_slug, generation);
+            changed = true;
+          }
+        } else if (relation.relation_type === "spouse") {
+          const spouseOwner = generationBySlug.has(relation.profile_slug)
+            ? relation.profile_slug
+            : generationBySlug.has(relation.related_slug) ? relation.related_slug : "";
+          const spouseSlug = spouseOwner === relation.profile_slug ? relation.related_slug : relation.profile_slug;
+          if (spouseOwner && !generationBySlug.has(spouseSlug)) {
+            generationBySlug.set(spouseSlug, generationBySlug.get(spouseOwner));
+            changed = true;
+          } else if (spouseOwner && generationBySlug.get(spouseSlug) > generationBySlug.get(spouseOwner)) {
+            generationBySlug.set(spouseSlug, generationBySlug.get(spouseOwner));
             changed = true;
           }
         }
-      }
+      });
+      if (!changed) break;
+    }
+
+    const section = makeElement("section", "rounded-xl border border-slate-200 bg-white p-3");
+    const branchTitle = makeElement("h2", "font-bold text-slate-900", `${root.full_name} Family`);
+    const branchGrid = makeElement("div", "mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4");
+    section.append(branchTitle);
+
+    const orderedProfiles = [...branchProfiles].sort((first, second) => {
+      const firstGeneration = generationBySlug.get(first.slug) ?? Number.MAX_SAFE_INTEGER;
+      const secondGeneration = generationBySlug.get(second.slug) ?? Number.MAX_SAFE_INTEGER;
+      return firstGeneration - secondGeneration || first.full_name.localeCompare(second.full_name);
     });
-    if (!changed) break;
-  }
 
-  const root = profilesBySlug.get(state.branchRootSlug);
-  title.textContent = root ? `${root.full_name} Family` : "Your family";
-  list.replaceChildren();
-  empty.classList.toggle("hidden", profiles.length > 0);
+    orderedProfiles.forEach((profile) => {
+      const card = makeElement("article", "overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3 text-center shadow-sm");
+      const profileLink = makeElement("a", "group block");
+      profileLink.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`;
+      const imageWrap = makeElement("span", "relative mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-cyan-800 text-xl font-bold text-white");
+      imageWrap.append(makeElement("span", "px-1", initials(profile.full_name)));
+      if (profile.photo_url) {
+        const image = makeElement("img", "absolute inset-0 h-full w-full object-cover");
+        image.src = familyAssetUrl(profile.photo_url);
+        image.alt = "";
+        image.onerror = () => image.remove();
+        imageWrap.append(image);
+      }
+      profileLink.append(imageWrap);
+      profileLink.append(makeElement("span", "mt-2 block truncate text-sm font-bold text-slate-900 group-hover:text-cyan-800", profile.full_name));
+      const generation = generationBySlug.get(profile.slug);
+      const generationName = profile.slug === root.slug
+        ? "Family head"
+        : generation === undefined
+          ? "Family member"
+          : generation === 1
+            ? "Child or spouse"
+            : generation === 2
+              ? "Grandchild"
+              : `Generation ${generation}`;
+      profileLink.append(makeElement("span", "block truncate pt-1 text-xs text-slate-500", profile.relationship || generationName));
+      card.append(profileLink);
 
-  const orderedProfiles = [...profiles].sort((first, second) => {
-    const firstGeneration = generationBySlug.get(first.slug) ?? Number.MAX_SAFE_INTEGER;
-    const secondGeneration = generationBySlug.get(second.slug) ?? Number.MAX_SAFE_INTEGER;
-    return firstGeneration - secondGeneration || first.full_name.localeCompare(second.full_name);
-  });
-  orderedProfiles.forEach((profile) => {
-    const card = makeElement("article", "overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3 text-center shadow-sm");
-    const profileLink = makeElement("a", "group block");
-    profileLink.href = `profile.html?slug=${encodeURIComponent(profile.slug)}`;
-    const imageWrap = makeElement("span", "relative mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-cyan-800 text-xl font-bold text-white");
-    imageWrap.append(makeElement("span", "px-1", initials(profile.full_name)));
-    if (profile.photo_url) {
-      const image = makeElement("img", "absolute inset-0 h-full w-full object-cover");
-      image.src = familyAssetUrl(profile.photo_url);
-      image.alt = "";
-      image.onerror = () => image.remove();
-      imageWrap.append(image);
+      const isCurrentMember = profile.slug === slug;
+      const isDirectChild = branchRelations.some((relation) =>
+        relation.profile_slug === slug
+        && relation.related_slug === profile.slug
+        && relation.relation_type === "child"
+      );
+      if (root.slug === state.branchRootSlug && (isCurrentMember || isDirectChild)) {
+        const addRelative = makeElement("button", "mt-3 min-h-10 w-full rounded-lg border border-cyan-700/30 px-2 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-50", isCurrentMember ? "Add spouse or child" : "Add grandchild");
+        addRelative.type = "button";
+        addRelative.addEventListener("click", () => openBranchRelativeDialog(profile));
+        card.append(addRelative);
+      }
+
+      const accountRelation = branchRelations.find((relation) =>
+        relation.related_slug === profile.slug
+        && (relation.relation_type === "child" || relation.relation_type === "spouse")
+      );
+      if (root.slug === state.branchRootSlug && !profile.has_login && accountRelation) {
+        const createAccount = makeElement("button", "mt-2 min-h-10 w-full rounded-lg bg-cyan-800 px-2 py-2 text-xs font-bold text-white hover:bg-cyan-900", "Create login account");
+        createAccount.type = "button";
+        createAccount.addEventListener("click", () => createBranchFamilyAccount(profile, accountRelation, createAccount));
+        card.append(createAccount);
+      }
+      branchGrid.append(card);
+    });
+
+    if (!branchProfiles.length) {
+      branchGrid.append(makeElement("p", "col-span-full text-sm text-slate-500", "No active family profiles are available yet."));
     }
-    profileLink.append(imageWrap);
-    profileLink.append(makeElement("span", "mt-2 block truncate text-sm font-bold text-slate-900 group-hover:text-cyan-800", profile.full_name));
-    const generation = generationBySlug.get(profile.slug);
-    const generationName = profile.slug === state.branchRootSlug
-      ? "Family head"
-      : generation === undefined
-        ? "Family member"
-        : generation === 1
-          ? "Child or spouse"
-          : generation === 2
-            ? "Grandchild"
-            : `Generation ${generation}`;
-    profileLink.append(makeElement("span", "block truncate pt-1 text-xs text-slate-500", profile.relationship || generationName));
-    card.append(profileLink);
-
-    const isCurrentMember = profile.slug === slug;
-    const isDirectChild = state.branchTreeRelations.some((relation) =>
-      relation.profile_slug === slug
-      && relation.related_slug === profile.slug
-      && relation.relation_type === "child"
-    );
-    if (isCurrentMember || isDirectChild) {
-      const addRelative = makeElement("button", "mt-3 min-h-10 w-full rounded-lg border border-cyan-700/30 px-2 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-50", isCurrentMember ? "Add spouse or child" : "Add grandchild");
-      addRelative.type = "button";
-      addRelative.addEventListener("click", () => openBranchRelativeDialog(profile));
-      card.append(addRelative);
-    }
-
-    const accountRelation = state.branchTreeRelations.find((relation) =>
-      relation.related_slug === profile.slug
-      && (relation.relation_type === "child" || relation.relation_type === "spouse")
-    );
-    if (!profile.has_login && accountRelation) {
-      const createAccount = makeElement("button", "mt-2 min-h-10 w-full rounded-lg bg-cyan-800 px-2 py-2 text-xs font-bold text-white hover:bg-cyan-900", "Create login account");
-      createAccount.type = "button";
-      createAccount.addEventListener("click", () => createBranchFamilyAccount(profile, accountRelation, createAccount));
-      card.append(createAccount);
-    }
-    list.append(card);
+    section.append(branchGrid);
+    list.append(section);
   });
 }
 
@@ -703,6 +907,7 @@ async function createBranchFamilyAccount(profile, relation, button) {
 }
 
 async function loadFamilyBranchTree() {
+  if (!document.getElementById("family-tree-list")) return;
   const [
     { data: profiles, error: profilesError },
     { data: relations, error: relationsError }
@@ -781,13 +986,14 @@ async function initializeSession() {
 }
 
 function subscribePresence() {
-  const channel = client.channel(`family-presence:${state.branchRootSlug}`, {
+  const channel = client.channel("family-presence", {
     config: { private: true, presence: { key: slug } }
   });
   channel.on("presence", { event: "sync" }, () => {
     const next = new Set(Object.keys(channel.presenceState()));
     state.onlineSlugs = next;
     renderPresence();
+    renderFriends();
   });
   channel.subscribe(async (subscriptionStatus) => {
     if (subscriptionStatus === "SUBSCRIBED") {
@@ -877,7 +1083,7 @@ function renderComposer(ownPost) {
     : "One active post per person · 5 MB photo / 15 MB video";
   textarea.placeholder = disabled
     ? "Delete your current post to share something new."
-    : "What would you like to share with your family?";
+    : "Share an update with your accepted friends.";
 }
 
 function renderFeed(posts, reactionsByPost, commentsByPost) {
@@ -2260,6 +2466,7 @@ async function prepareCall(callRow, role, stream) {
   const voiceCall = call.callType === "voice";
   const dialog = document.getElementById("video-call-dialog");
   dialog.classList.toggle("voice-call", voiceCall);
+  document.getElementById("call-switch-camera").classList.toggle("hidden", voiceCall);
   document.getElementById("voice-call-backdrop").classList.toggle("is-visible", voiceCall);
   const otherSlug = role === "caller" ? callRow.callee_profile_slug : callRow.caller_profile_slug;
   const otherProfile = getProfile(otherSlug);
@@ -2272,7 +2479,17 @@ async function prepareCall(callRow, role, stream) {
     ? `Calling ${getProfile(callRow.callee_profile_slug).full_name}`
     : `Video call with ${getProfile(callRow.caller_profile_slug).full_name}`;
   document.getElementById("local-video").srcObject = stream;
-  document.getElementById("remote-video").srcObject = null;
+  const remoteVideo = document.getElementById("remote-video");
+  remoteVideo.srcObject = null;
+  remoteVideo.muted = false;
+  const speakerButton = document.getElementById("call-speaker");
+  speakerButton.setAttribute("aria-pressed", "false");
+  speakerButton.setAttribute("aria-label", "Mute call audio");
+  speakerButton.querySelector("span:last-child").textContent = "Speaker";
+  const muteButton = document.getElementById("call-mute");
+  muteButton.setAttribute("aria-pressed", "false");
+  muteButton.setAttribute("aria-label", "Mute microphone");
+  muteButton.querySelector("span:last-child").textContent = "Mute";
   setCallStatus(role === "caller" ? "Waiting for them to answer…" : "Connecting…");
   openDialog("video-call-dialog");
   try {
@@ -2473,7 +2690,10 @@ document.getElementById("call-mute").addEventListener("click", (event) => {
   const tracks = call.localStream.getAudioTracks();
   if (!tracks.length) return;
   tracks.forEach((track) => { track.enabled = !track.enabled; });
-  event.currentTarget.setAttribute("aria-pressed", tracks[0].enabled ? "false" : "true");
+  const muted = !tracks[0].enabled;
+  event.currentTarget.setAttribute("aria-pressed", String(muted));
+  event.currentTarget.setAttribute("aria-label", muted ? "Unmute microphone" : "Mute microphone");
+  event.currentTarget.querySelector("span:last-child").textContent = muted ? "Unmute" : "Mute";
   setCallStatus(tracks[0].enabled ? "Microphone on" : "Microphone muted");
 });
 document.getElementById("call-switch-camera").addEventListener("click", async (event) => {
@@ -2499,18 +2719,13 @@ document.getElementById("call-switch-camera").addEventListener("click", async (e
     setCallStatus(getError(error, "Could not switch the camera."));
   }
 });
-document.getElementById("call-speaker").addEventListener("click", async (event) => {
+document.getElementById("call-speaker").addEventListener("click", (event) => {
   const video = document.getElementById("remote-video");
-  const enabled = event.currentTarget.getAttribute("aria-pressed") !== "true";
-  event.currentTarget.setAttribute("aria-pressed", enabled ? "true" : "false");
-  if (typeof video.setSinkId === "function") {
-    setCallStatus(enabled ? "Speaker selected" : "Speaker off");
-  } else {
-    setCallStatus(enabled ? "Speaker control enabled" : "Speaker control off");
-  }
-});
-document.getElementById("call-more").addEventListener("click", () => {
-  setCallStatus("More call controls are available from the browser/device.");
+  video.muted = !video.muted;
+  event.currentTarget.setAttribute("aria-pressed", String(video.muted));
+  event.currentTarget.setAttribute("aria-label", video.muted ? "Unmute call audio" : "Mute call audio");
+  event.currentTarget.querySelector("span:last-child").textContent = video.muted ? "Unmute" : "Speaker";
+  setCallStatus(video.muted ? "Call audio muted" : "Call audio on");
 });
 document.getElementById("accept-call-button").addEventListener("click", acceptIncomingCall);
 document.getElementById("decline-call-button").addEventListener("click", declineIncomingCall);
@@ -2858,6 +3073,30 @@ document.getElementById("logout-button").addEventListener("click", async () => {
 
 document.getElementById("header-messages").addEventListener("click", () => setView("messages"));
 document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
+document.getElementById("conversation-search-button").addEventListener("click", () => {
+  setView("messages");
+  document.getElementById("conversation-search").focus();
+});
+document.getElementById("conversation-info-button").addEventListener("click", () => {
+  const conversation = state.currentConversation;
+  if (!conversation) return;
+
+  const members = (conversation.memberSlugs || []).map(getProfile);
+  document.getElementById("conversation-info-title").textContent = conversationName(conversation);
+  document.getElementById("conversation-info-description").textContent = conversation.is_group
+    ? `Group chat · ${members.length} members`
+    : "Private family conversation";
+  const memberList = document.getElementById("conversation-info-members");
+  memberList.replaceChildren();
+  members.forEach((profile) => {
+    const row = makeElement("div", "flex items-center gap-3 rounded-lg bg-slate-50 p-2");
+    row.append(makeAvatar(profile, "h-10 w-10"));
+    row.append(makeElement("span", "min-w-0 flex-1 truncate text-sm font-semibold", profile.full_name));
+    if (profile.slug === slug) row.append(makeElement("span", "text-xs text-slate-500", "You"));
+    memberList.append(row);
+  });
+  openDialog("conversation-info-dialog");
+});
 function renderFamilySearchSuggestions() {
   const input = document.getElementById("family-search");
   const suggestions = document.getElementById("family-search-suggestions");
@@ -2899,6 +3138,7 @@ document.getElementById("family-search").addEventListener("input", () => {
 document.getElementById("family-search").addEventListener("blur", () => {
   window.setTimeout(() => document.getElementById("family-search-suggestions").classList.add("hidden"), 150);
 });
+document.getElementById("friend-search")?.addEventListener("input", renderFriends);
 document.getElementById("conversation-search")?.addEventListener("input", renderConversations);
 document.querySelectorAll("[data-conversation-tab]").forEach((tab) => {
   tab.addEventListener("click", () => {
@@ -3048,33 +3288,125 @@ window.addEventListener("beforeunload", () => {
   if (state.live?.role === "host") state.live.stream.getTracks().forEach((track) => track.stop());
 });
 
-async function initializeFamilyHome() {
+const startupScreen = document.getElementById("startup-screen");
+const startupItems = [...document.querySelectorAll("[data-startup-step]")];
+const startupProgress = document.querySelector("#startup-screen [role='progressbar']");
+const startupProgressBar = document.getElementById("startup-progress-bar");
+const startupProgressCount = document.getElementById("startup-progress-count");
+const startupSummary = document.getElementById("startup-summary");
+const startupSpinner = document.getElementById("startup-spinner");
+const startupRetry = document.getElementById("startup-retry");
+
+function updateStartupStep(name, status, detail = "") {
+  const item = startupItems.find((candidate) => candidate.dataset.startupStep === name);
+  if (!item) throw new Error(`Unknown family home loading step: ${name}`);
+
+  item.dataset.state = status;
+  const stateLabel = item.querySelector("[data-startup-state]");
+  const detailLabel = item.querySelector("[data-startup-detail]");
+  const labels = {
+    pending: "Waiting",
+    loading: "Loading...",
+    ready: "Ready",
+    error: "Could not load"
+  };
+  stateLabel.textContent = labels[status];
+  detailLabel.textContent = detail || detailLabel.textContent;
+  stateLabel.className = status === "ready"
+    ? "text-xs text-emerald-300"
+    : status === "error"
+      ? "text-xs text-red-300"
+      : "text-xs text-slate-400";
+  item.classList.toggle("border-emerald-500/40", status === "ready");
+  item.classList.toggle("border-red-500/50", status === "error");
+  item.classList.toggle("border-slate-700", status === "pending" || status === "loading");
+
+  const readyCount = startupItems.filter((step) => step.dataset.state === "ready").length;
+  const finishedCount = startupItems.filter((step) => ["ready", "error"].includes(step.dataset.state)).length;
+  const errorCount = startupItems.filter((step) => step.dataset.state === "error").length;
+  startupProgress.setAttribute("aria-valuenow", String(finishedCount));
+  startupProgressBar.style.width = `${Math.round((finishedCount / startupItems.length) * 100)}%`;
+  startupProgressCount.textContent = errorCount
+    ? `${readyCount} ready, ${errorCount} need attention (${finishedCount} of ${startupItems.length} checked)`
+    : `${readyCount} of ${startupItems.length} parts ready`;
+}
+
+async function runStartupStep(name, action) {
+  updateStartupStep(name, "loading");
   try {
-    const ready = await initializeSession();
-    if (!ready) return;
-    showStatus("Connecting to your family…");
-    await loadProfiles();
-    await loadFamilyBranchTree();
-    subscribePresence();
-    await Promise.all([loadFeed(), loadStories(), loadNotes(), loadConversations(), loadLiveSessions()]);
-    hideStatus();
-    window.clearInterval(state.feedTimer);
-    state.feedTimer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        loadFeed().catch((error) => showStatus(getError(error, "Could not refresh the family feed."), true));
-        loadStories().catch((error) => showStatus(getError(error, "Could not refresh family stories."), true));
-        loadNotes().catch((error) => showStatus(getError(error, "Could not refresh family notes."), true));
-        loadConversations().catch((error) => showStatus(getError(error, "Could not refresh conversations."), true));
-        loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not refresh live sessions."), true));
-      }
-    }, 20000);
-    window.clearInterval(state.incomingTimer);
-    state.incomingTimer = window.setInterval(() => {
-      if (document.visibilityState === "visible") pollIncomingCalls();
-    }, 3500);
+    await action();
+    updateStartupStep(name, "ready");
+    return null;
   } catch (error) {
-    showStatus(getError(error, "Could not load your family home. Check your connection and try again."), true);
+    updateStartupStep(name, "error", error.message || "Check your connection and try again.");
+    return error;
   }
+}
+
+document.getElementById("startup-retry").addEventListener("click", () => window.location.reload());
+
+async function initializeFamilyHome() {
+  const sessionError = await runStartupStep("session", async () => {
+    const ready = await initializeSession();
+    if (!ready) throw new Error("Your session could not be verified. Returning to sign in.");
+  });
+  if (sessionError) {
+    startupSummary.textContent = "Sign-in could not be verified. Review the error above and try again.";
+    startupSpinner.classList.add("hidden");
+    startupRetry.classList.remove("hidden");
+    return;
+  }
+
+  const profileError = await runStartupStep("profiles", loadProfiles);
+  if (profileError) {
+    startupSummary.textContent = "Some required data is missing. Check the failed item and retry.";
+    startupSpinner.classList.add("hidden");
+    startupRetry.classList.remove("hidden");
+    return;
+  }
+
+  subscribePresence();
+  const startupTasks = [
+    ["friends", loadFriendships],
+    ["feed", loadFeed],
+    ["stories", loadStories],
+    ["notes", loadNotes],
+    ["conversations", loadConversations],
+    ["live", loadLiveSessions]
+  ];
+  const errors = await Promise.all(startupTasks.map(([name, action]) => runStartupStep(name, action)));
+  const failedSteps = startupTasks
+    .map(([name], index) => errors[index] ? `${startupItems.find((item) => item.dataset.startupStep === name).querySelector("[data-startup-name]").textContent}: ${errors[index].message || "Could not load."}` : "")
+    .filter(Boolean);
+
+  if (failedSteps.length) {
+    startupSummary.textContent = "Some family features could not load. The checklist shows what needs attention.";
+    startupSpinner.classList.add("hidden");
+    startupRetry.classList.remove("hidden");
+    showStatus(failedSteps.join(" "), true);
+    startupScreen.setAttribute("aria-busy", "false");
+    return;
+  }
+
+  hideStatus();
+  startupSummary.textContent = "Everything is ready. Opening your family home...";
+  startupScreen.setAttribute("aria-busy", "false");
+  startupScreen.classList.add("hidden");
+  window.clearInterval(state.feedTimer);
+  state.feedTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible") {
+      loadFeed().catch((error) => showStatus(getError(error, "Could not refresh the family feed."), true));
+      loadFriendships().catch((error) => showStatus(getError(error, "Could not refresh friends."), true));
+      loadStories().catch((error) => showStatus(getError(error, "Could not refresh family stories."), true));
+      loadNotes().catch((error) => showStatus(getError(error, "Could not refresh family notes."), true));
+      loadConversations().catch((error) => showStatus(getError(error, "Could not refresh conversations."), true));
+      loadLiveSessions().catch((error) => showLiveStatus(getError(error, "Could not refresh live sessions."), true));
+    }
+  }, 20000);
+  window.clearInterval(state.incomingTimer);
+  state.incomingTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible") pollIncomingCalls();
+  }, 3500);
 }
 
 initializeFamilyHome();

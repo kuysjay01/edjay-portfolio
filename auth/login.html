@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Fanyawan &amp; Davi Fam">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/pwa-icon-192.png">
+  <link rel="stylesheet" href="../assets/password-visibility.css">
   <title>Fanyawan &amp; Davi Fam | Family Account Login</title>
   <script src="../assets/pwa.js" defer></script>
   <script src="../assets/supabase-config.js"></script>
@@ -78,9 +79,16 @@
       color: #64748b;
       font-size: 16px;
     }
+    .floating-field .password-input-wrap[data-has-value="false"] + label {
+      top: 38px;
+      transform: translateY(-50%);
+      color: #64748b;
+      font-size: 16px;
+    }
     .select-field label { display: block; margin-bottom: 6px; color: #475569; font-size: 14px; }
     .select-field select:disabled { cursor: not-allowed; background: #f8fafc; color: #64748b; }
     .error { margin: 0; padding: 10px 12px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: #991b1b; font-size: 14px; line-height: 1.5; }
+    .account-options-status { margin: 0; color: #475569; font-size: 13px; line-height: 1.5; }
     .hidden { display: none !important; }
     .install-prompt { display: grid; gap: 10px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid #c4b5fd; border-radius: 14px; background: #f5f3ff; box-shadow: 0 8px 24px rgba(49, 46, 129, .12); }
     .install-prompt[hidden] { display: none; }
@@ -147,16 +155,17 @@
           <option value="">Enter parent or family username first</option>
         </select>
       </div>
-      <p id="account-options-status" class="hidden" role="status" aria-live="polite"></p>
+      <p id="account-options-status" class="account-options-status" role="status" aria-live="polite">Loading active family accounts...</p>
       <div class="field floating-field">
         <input id="password" name="password" type="password" autocomplete="current-password" required placeholder=" ">
         <label for="password">Password</label>
       </div>
       <p id="login-error" class="error hidden" role="alert"></p>
-      <button type="submit" class="button">Login</button>
+      <button id="login-button" type="submit" class="button">Login</button>
     </form>
   </main>
   <script src="../assets/family-session.js"></script>
+  <script src="../assets/password-visibility.js"></script>
   <script>
     const superAdminAccount = [
       { name: "Super Admin", slug: "super-admin" },
@@ -212,6 +221,8 @@
 
     async function loadLinkedFamilyAccounts() {
       const optionsStatus = document.getElementById("account-options-status");
+      optionsStatus.textContent = "Loading active family accounts...";
+      optionsStatus.classList.remove("hidden");
       try {
         const profileParams = new URLSearchParams({
           select: "slug,full_name,auth_user_id,role,account_status",
@@ -263,9 +274,9 @@
           }
         });
         updateChildOptions();
+        optionsStatus.textContent = `Family account list ready. ${profiles.length} active profile${profiles.length === 1 ? "" : "s"} checked.`;
       } catch (loadError) {
         optionsStatus.textContent = `${loadError.message} Previously registered accounts can still sign in.`;
-        optionsStatus.classList.remove("hidden");
       }
     }
 
@@ -301,6 +312,10 @@
       const email = child.email || (profileSlug === "super-admin"
         ? "admin@fanyawan-davi-fam.local"
         : `${profileSlug}.fanyawan-davi-fam@gmail.com`);
+      const loginButton = document.getElementById("login-button");
+      error.classList.add("hidden");
+      loginButton.disabled = true;
+      loginButton.textContent = "Signing in...";
       try {
         const response = await fetch(`${window.SUPABASE_CONFIG.url}/auth/v1/token?grant_type=password`, {
           method: "POST",
@@ -422,6 +437,9 @@
       } catch {
         error.textContent = "Could not reach the family account service. Check your connection and try again.";
         error.classList.remove("hidden");
+      } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "Login";
       }
     });
   </script>

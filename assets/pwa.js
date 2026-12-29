@@ -4,8 +4,9 @@
   let registrationPromise = null;
   const hadServiceWorkerController = "serviceWorker" in navigator && Boolean(navigator.serviceWorker.controller);
   const isSuperAdminPage = window.location.pathname.endsWith("/auth/super-admin.html");
+  const isLocalDevelopment = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
-  if ("serviceWorker" in navigator && window.isSecureContext && script) {
+  if ("serviceWorker" in navigator && window.isSecureContext && script && !isLocalDevelopment) {
     const serviceWorkerUrl = new URL("../service-worker.js", script.src);
     const serviceWorkerScope = new URL("../", script.src).pathname;
     registrationPromise = navigator.serviceWorker.register(serviceWorkerUrl.href, { scope: serviceWorkerScope })

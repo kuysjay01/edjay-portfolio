@@ -14,6 +14,8 @@ const APP_SHELL_FILES = [
   "manifest.webmanifest",
   "assets/pwa.js",
   "assets/supabase-config.js",
+  "assets/password-visibility.css",
+  "assets/password-visibility.js",
   "assets/family-session.js",
   "assets/family-social.js",
   "assets/site.js",

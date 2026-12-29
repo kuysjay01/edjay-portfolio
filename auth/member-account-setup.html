@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Fanyawan &amp; Davi Fam">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/pwa-icon-192.png">
+  <link rel="stylesheet" href="../assets/password-visibility.css">
   <title>Family Account Setup</title>
   <script src="../assets/pwa.js" defer></script>
   <script src="../assets/supabase-config.js"></script>
@@ -19,6 +20,7 @@
     h1 { margin: 0; font-size: 1.6rem; }
     p { line-height: 1.6; color: #cbd5e1; }
     form { display: grid; gap: 16px; margin-top: 24px; }
+    .password-field { display: grid; gap: 8px; }
     label { display: grid; gap: 8px; font-weight: 600; }
     input { width: 100%; min-height: 48px; padding: 12px; border: 1px solid #475569; border-radius: 8px; background: #020617; color: #f8fafc; font: inherit; }
     button { min-height: 48px; padding: 12px 16px; border: 0; border-radius: 8px; background: #06b6d4; color: #082f49; font: inherit; font-weight: 700; cursor: pointer; }
@@ -27,19 +29,32 @@
     .error { background: #7f1d1d; color: #fee2e2; }
     .hidden { display: none !important; }
     .secondary { margin-top: 20px; border: 1px solid #475569; background: transparent; color: #e2e8f0; }
+    .password-visibility-toggle:hover { background: rgb(148 163 184 / 15%); }
+    .password-match-status.is-match { color: #86efac; }
+    .password-match-status.is-mismatch { color: #fca5a5; }
+    .setup-loading { display: flex; align-items: center; gap: 10px; }
+    .loading-spinner { width: 18px; height: 18px; flex: 0 0 18px; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } }
   </style>
 </head>
 <body>
   <main>
     <h1 id="setup-title">Family account setup</h1>
     <p id="setup-description">Set a private password for your account. The eight family heads get automatic access after setup; other relatives need approval.</p>
+    <p id="setup-loading" class="setup-loading" role="status" aria-live="polite">
+      <svg class="loading-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      Checking your family account setup...
+    </p>
     <form id="setup-form" class="hidden">
-      <label for="new-password">New password
+      <div class="password-field">
+        <label for="new-password">New password</label>
         <input id="new-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-      </label>
-      <label for="confirm-password">Confirm new password
-        <input id="confirm-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-      </label>
+      </div>
+      <div class="password-field">
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" data-match-target="new-password" required>
+      </div>
       <button id="save-password" type="submit">Save password and request approval</button>
     </form>
     <p id="setup-message" class="message hidden" role="status" aria-live="polite"></p>
@@ -47,6 +62,7 @@
     <button id="logout" class="secondary" type="button">Log out</button>
   </main>
   <script src="../assets/family-session.js"></script>
+  <script src="../assets/password-visibility.js"></script>
   <script>
     const config = window.SUPABASE_CONFIG;
     const accountSession = window.FamilyAccountSession;
@@ -55,6 +71,7 @@
     const saveButton = document.getElementById("save-password");
     const setupMessage = document.getElementById("setup-message");
     const setupError = document.getElementById("setup-error");
+    const setupLoading = document.getElementById("setup-loading");
 
     function showError(message) {
       setupError.textContent = message;
@@ -95,9 +112,11 @@
         return;
       }
       if (invite.must_change_password) {
+        setupLoading.classList.add("hidden");
         form.classList.remove("hidden");
         return;
       }
+      setupLoading.classList.add("hidden");
       document.getElementById("setup-title").textContent = "Waiting for family approval";
       document.getElementById("setup-description").textContent = "Your password is saved. A Super Admin or the family member who created or reset this account must approve your access before you can open the dashboard.";
       setupMessage.textContent = "Approval is pending. You can log out and sign in again after your family member confirms access.";
@@ -118,6 +137,8 @@
       }
       setupError.classList.add("hidden");
       saveButton.disabled = true;
+      saveButton.setAttribute("aria-busy", "true");
+      saveButton.textContent = "Saving password...";
       try {
         const response = await fetch(`${config.url}/functions/v1/family-account-invites`, {
           method: "POST",
@@ -128,7 +149,12 @@
           },
           body: JSON.stringify({ action: "complete_password_setup", new_password: newPassword })
         });
-        const result = await response.json();
+        let result;
+        try {
+          result = await response.json();
+        } catch {
+          throw new Error("The family account service returned an invalid response.");
+        }
         if (!response.ok) throw new Error(result.error || "Could not save your password.");
         if (result.status === "approved") {
           window.location.replace("family-home.html");
@@ -147,6 +173,8 @@
         showError(error.message || "Could not save your password. Please try again.");
       } finally {
         saveButton.disabled = false;
+        saveButton.removeAttribute("aria-busy");
+        saveButton.textContent = "Save password and request approval";
       }
     });
 
@@ -155,7 +183,10 @@
       window.location.replace("login.html");
     });
 
-    readAccountInvite().catch((error) => showError(error.message || "Could not load account setup."));
+    readAccountInvite().catch((error) => {
+      setupLoading.classList.add("hidden");
+      showError(error.message || "Could not load account setup.");
+    });
   </script>
 </body>
 </html>
