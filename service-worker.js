@@ -53,6 +53,9 @@ self.addEventListener("install", (event) => {
     const cache = await caches.open(CACHE_NAME);
     const urls = APP_SHELL_FILES.map((file) => new URL(file, self.registration.scope).href);
     await cache.addAll(urls);
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const isSuperAdminOpen = windows.some((client) => new URL(client.url).pathname === SUPER_ADMIN_PATH);
+    if (isSuperAdminOpen) await self.skipWaiting();
   })());
 });
 
