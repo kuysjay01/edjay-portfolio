@@ -24,6 +24,7 @@ const APP_SHELL_FILES = [
 const APP_SHELL_PATHS = new Set(
   APP_SHELL_FILES.map((file) => new URL(file, self.registration.scope).pathname)
 );
+const SUPER_ADMIN_PATH = new URL("auth/super-admin.html", self.registration.scope).pathname;
 const offlineLoginUrl = new URL("auth/login.html", self.registration.scope).href;
 const offlinePage = `<!doctype html>
 <html lang="en">
@@ -79,10 +80,32 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (APP_SHELL_PATHS.has(url.pathname)) {
-    event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      let isSuperAdminRequest = url.pathname === SUPER_ADMIN_PATH;
+
+      if (!isSuperAdminRequest && event.clientId) {
+        const client = await self.clients.get(event.clientId);
+        if (client) {
+          isSuperAdminRequest = new URL(client.url).pathname === SUPER_ADMIN_PATH;
+        }
+      }
+
+      if (isSuperAdminRequest) {
+        try {
+          const response = await fetch(request, { cache: "no-store" });
+          if (response.ok) await cache.put(request, response.clone());
+          return response;
+        } catch (error) {
+          const cached = await cache.match(request, { ignoreSearch: true });
+          if (cached) return cached;
+          throw error;
+        }
+      }
+
       const cached = await cache.match(request, { ignoreSearch: true });
       return cached || fetch(request);
-    }));
+    })());
     return;
   }
 

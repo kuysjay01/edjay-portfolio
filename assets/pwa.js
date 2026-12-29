@@ -3,11 +3,43 @@
   let registrationError = null;
   let registrationPromise = null;
   const hadServiceWorkerController = "serviceWorker" in navigator && Boolean(navigator.serviceWorker.controller);
+  const isSuperAdminPage = window.location.pathname.endsWith("/auth/super-admin.html");
 
   if ("serviceWorker" in navigator && window.isSecureContext && script) {
     const serviceWorkerUrl = new URL("../service-worker.js", script.src);
     const serviceWorkerScope = new URL("../", script.src).pathname;
     registrationPromise = navigator.serviceWorker.register(serviceWorkerUrl.href, { scope: serviceWorkerScope })
+      .then((registration) => {
+        if (isSuperAdminPage && hadServiceWorkerController) {
+          const activateWaitingWorker = () => {
+            if (registration.waiting) {
+              registration.waiting.postMessage({ type: "SKIP_WAITING" });
+            }
+          };
+
+          const activateWhenInstalled = (worker) => {
+            if (!worker) return;
+            if (worker.state === "installed") {
+              activateWaitingWorker();
+              return;
+            }
+            worker.addEventListener("statechange", () => {
+              if (worker.state === "installed") activateWaitingWorker();
+            });
+          };
+
+          registration.addEventListener("updatefound", () => {
+            activateWhenInstalled(registration.installing);
+          });
+
+          activateWaitingWorker();
+          activateWhenInstalled(registration.installing);
+          registration.update().catch((error) => {
+            console.error("Super Admin could not check for app updates:", error);
+          });
+        }
+        return registration;
+      })
       .catch((error) => {
         registrationError = error;
         console.error("Family app service worker registration failed:", error);
