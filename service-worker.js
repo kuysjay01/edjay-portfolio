@@ -1,5 +1,8 @@
+---
+layout: null
+---
 const CACHE_PREFIX = "family-app-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}__PWA_VERSION__`;
+const CACHE_NAME = `${CACHE_PREFIX}{{ site.github.build_revision }}`;
 const APP_SHELL_FILES = [
   "auth/login.html",
   "auth/family-home.html",
