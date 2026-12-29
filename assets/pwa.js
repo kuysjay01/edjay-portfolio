@@ -1,10 +1,133 @@
 (() => {
   const script = document.currentScript;
+  let registrationError = null;
+  let registrationPromise = null;
+  const hadServiceWorkerController = "serviceWorker" in navigator && Boolean(navigator.serviceWorker.controller);
+
   if ("serviceWorker" in navigator && window.isSecureContext && script) {
     const serviceWorkerUrl = new URL("../service-worker.js", script.src);
     const serviceWorkerScope = new URL("../", script.src).pathname;
-    navigator.serviceWorker.register(serviceWorkerUrl.href, { scope: serviceWorkerScope })
-      .catch((error) => console.error("Family app service worker registration failed:", error));
+    registrationPromise = navigator.serviceWorker.register(serviceWorkerUrl.href, { scope: serviceWorkerScope })
+      .catch((error) => {
+        registrationError = error;
+        console.error("Family app service worker registration failed:", error);
+        return null;
+      });
+  }
+
+  if (hadServiceWorkerController) {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      window.setTimeout(() => window.location.reload(), 300);
+    });
+  }
+
+  const updateButton = document.getElementById("app-update-button");
+  if (updateButton) {
+    const progressPanel = document.getElementById("app-update-progress");
+    const progressStatus = document.getElementById("app-update-status");
+    const progressPercent = document.getElementById("app-update-percent");
+    const progressTrack = document.getElementById("app-update-progress-track");
+    const progressBar = document.getElementById("app-update-progress-bar");
+    let progressTimer = null;
+
+    function setUpdateProgress(value, message) {
+      progressPanel.hidden = false;
+      progressStatus.textContent = message;
+      progressPercent.textContent = `${value}%`;
+      progressTrack.setAttribute("aria-valuenow", String(value));
+      progressBar.style.width = `${value}%`;
+    }
+
+    function waitForInstallation(worker) {
+      return new Promise((resolve, reject) => {
+        const checkState = () => {
+          if (worker.state === "installed") {
+            worker.removeEventListener("statechange", checkState);
+            resolve();
+          } else if (worker.state === "redundant") {
+            worker.removeEventListener("statechange", checkState);
+            reject(new Error("The new service worker could not be installed."));
+          }
+        };
+        worker.addEventListener("statechange", checkState);
+        checkState();
+      });
+    }
+
+    function waitForControllerChange() {
+      return new Promise((resolve, reject) => {
+        const finish = (error) => {
+          window.clearTimeout(timeout);
+          navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+          if (error) reject(error);
+          else resolve();
+        };
+        const onControllerChange = () => finish();
+        const timeout = window.setTimeout(() => {
+          finish(new Error("Timed out waiting for the app update to activate."));
+        }, 30000);
+        navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+      });
+    }
+
+    updateButton.addEventListener("click", async () => {
+      updateButton.disabled = true;
+      setUpdateProgress(1, "Checking for the latest version…");
+      let currentProgress = 1;
+      progressTimer = window.setInterval(() => {
+        if (currentProgress < 88) {
+          currentProgress = Math.min(88, currentProgress + Math.max(1, Math.ceil((88 - currentProgress) * 0.08)));
+          setUpdateProgress(currentProgress, "Downloading and preparing the update…");
+        }
+      }, 400);
+
+      try {
+        if (!registrationPromise) {
+          throw new Error("Service worker updates require a supported browser and a secure connection.");
+        }
+        const registration = await registrationPromise;
+        if (!registration) {
+          throw registrationError || new Error("The app could not check for updates.");
+        }
+
+        let worker = registration.waiting;
+        if (!worker) {
+          await registration.update();
+          worker = registration.waiting;
+        }
+        if (!worker && registration.installing) {
+          await waitForInstallation(registration.installing);
+          worker = registration.waiting || registration.installing;
+        }
+
+        if (!worker || worker.state !== "installed") {
+          window.clearInterval(progressTimer);
+          progressTimer = null;
+          setUpdateProgress(100, "You’re already using the latest version.");
+          return;
+        }
+
+        window.clearInterval(progressTimer);
+        progressTimer = null;
+        setUpdateProgress(92, "Installing the update…");
+        const controllerChange = waitForControllerChange();
+        worker.postMessage({ type: "SKIP_WAITING" });
+        await controllerChange;
+        setUpdateProgress(100, "Update complete. Reloading the app…");
+        if (!hadServiceWorkerController) {
+          window.setTimeout(() => window.location.reload(), 300);
+        }
+      } catch (error) {
+        console.error("Family app update failed:", error);
+        setUpdateProgress(currentProgress, "Update failed. Check your connection and try again.");
+      } finally {
+        if (progressTimer !== null) {
+          window.clearInterval(progressTimer);
+          progressTimer = null;
+        }
+        updateButton.disabled = false;
+      }
+    });
   }
 
   const installPrompt = document.getElementById("pwa-install-prompt");

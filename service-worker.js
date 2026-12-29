@@ -1,3 +1,26 @@
+const CACHE_PREFIX = "family-app-shell-";
+const CACHE_NAME = `${CACHE_PREFIX}__PWA_VERSION__`;
+const APP_SHELL_FILES = [
+  "auth/login.html",
+  "auth/family-home.html",
+  "auth/member.html",
+  "auth/members.html",
+  "auth/profile.html",
+  "auth/member-account-setup.html",
+  "auth/super-admin.html",
+  "manifest.webmanifest",
+  "assets/pwa.js",
+  "assets/supabase-config.js",
+  "assets/family-session.js",
+  "assets/family-social.js",
+  "assets/site.js",
+  "assets/pwa-icon-192.png",
+  "assets/pwa-maskable-512.png",
+  "assets/fanyawan-davi-fam-logo.png"
+];
+const APP_SHELL_PATHS = new Set(
+  APP_SHELL_FILES.map((file) => new URL(file, self.registration.scope).pathname)
+);
 const offlineLoginUrl = new URL("auth/login.html", self.registration.scope).href;
 const offlinePage = `<!doctype html>
 <html lang="en">
@@ -22,19 +45,45 @@ const offlinePage = `<!doctype html>
 </html>`;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const urls = APP_SHELL_FILES.map((file) => new URL(file, self.registration.scope).href);
+    await cache.addAll(urls);
+  })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    event.waitUntil(self.skipWaiting());
+  }
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil((async () => {
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames
+      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+      .map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET" || request.mode !== "navigate") return;
+  if (request.method !== "GET") return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  if (APP_SHELL_PATHS.has(url.pathname)) {
+    event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(request, { ignoreSearch: true });
+      return cached || fetch(request);
+    }));
+    return;
+  }
+
+  if (request.mode !== "navigate") return;
 
   event.respondWith(fetch(request).catch(() => new Response(offlinePage, {
     status: 503,
