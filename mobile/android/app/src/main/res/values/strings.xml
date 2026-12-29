@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Fanyawan &amp; Davi Fam</string>
+    <string name="title_activity_main">Fanyawan &amp; Davi Fam</string>
+    <string name="package_name">com.kuysjay01.fanyawandavifam</string>
+    <string name="custom_url_scheme">com.kuysjay01.fanyawandavifam</string>
+</resources>

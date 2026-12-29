@@ -1,0 +1,20 @@
+{
+  "name": "fanyawan-davi-fam-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor mobile wrapper for Fanyawan & Davi Fam",
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.mjs",
+    "android:sync": "npm run prepare:web && cap sync android",
+    "android:debug": "npm run android:sync && cap build android --configuration debug",
+    "ios:sync": "npm run prepare:web && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}
